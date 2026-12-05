@@ -1,5 +1,5 @@
 // Offline cache for the app. Bump VERSION whenever a file changes so devices pick up the update.
-const VERSION = 'emarti-v8';
+const VERSION = 'emarti-v9';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
   './fonts/readex-pro-arabic-wght-normal.woff2', './fonts/readex-pro-latin-wght-normal.woff2'];
 
