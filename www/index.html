@@ -249,7 +249,7 @@ const tshort=ms=>new Intl.DateTimeFormat(loc(),{hour:'numeric',minute:'2-digit'}
 const dtShort=e=>{if(!e||!e.date)return'';const ds=dshort(e.date);if(e.at&&localDay(e.at)===e.date)return ds+' · '+tshort(e.at);return ds};
 const mstr=m=>new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(pDate(m+'-01'));
 const prevMonth=m=>{const[y,mo]=m.split('-').map(Number);return mo===1?(y-1)+'-12':y+'-'+pad(mo-1)};
-const BK_DIR='3amarti-backups',BK_MAX_DAYS=30,BK_RE=/^emarti-(\d{4}-\d{2}-\d{2})\.json$/;
+const BK_DIR='3amarti-backups',BK_MAX_DAYS=30,BK_RE=/^emarti-(\d{4}-\d{2}-\d{2})(?:-\d+)?\.json$/;
 const utcMs=d=>{const[y,m,dd]=d.split('-').map(Number);return Date.UTC(y,m-1,dd||1)};
 const isOlderThanDays=(d,ref,max=BK_MAX_DAYS)=>(utcMs(ref)-utcMs(d))/864e5>max;
 const nd=s=>String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/٫/g,'.').replace(/[،٬]/g,',');
@@ -532,9 +532,9 @@ const ACT={
  set:b=>{const k=b.dataset.k;let v=b.dataset.v;if(k==='size'||k==='rate')v=+v;if(k==='speak'||k==='haptics')v=v==='1';S.settings[k]=v;look();saveMain();haptic('tap');paint(b.id);announce('تمام')},
  test:()=>speak('ده صوت البرنامج. الصندوق '+fundTxt(fund()),true),
  backup:()=>backup(),restore:()=>$('#restoreIn').click(),
- runDailyBk:async b=>{if(b)b.disabled=true;try{if(await writeDailyBackup()){P.bkList=await listDailyBackups();haptic('ok');paint();toast('اتحفظت نسخة النهاردة')}else announce('مقدرتش أحفظ النسخة')}finally{if(b)b.disabled=false}},
- restBk:async b=>{const item=(P.bkList||[]).find(x=>x.date===b.dataset.d);if(!item)return;const txt=await readDailyBackupText(item);if(txt)await restoreFromJson(txt)},
- shareBk:async b=>{const item=(P.bkList||[]).find(x=>x.date===b.dataset.d);if(!item)return;const txt=await readDailyBackupText(item);if(txt)await saveFile(item.name,txt)},
+ runDailyBk:async b=>{if(b)b.disabled=true;try{if(await writeDailyBackup()){P.bkList=await listDailyBackups();haptic('ok');paint();toast('اتحفظت نسخة النهاردة')}else announce('مقدرتش أحفظ النسخة')}catch(e){haptic('err');announce('مقدرتش أحفظ النسخة')}finally{if(b)b.disabled=false}},
+ restBk:async b=>{const item=(P.bkList||[]).find(x=>x.name===b.dataset.d);if(!item)return;const txt=await readDailyBackupText(item);if(txt)await restoreFromJson(txt)},
+ shareBk:async b=>{const item=(P.bkList||[]).find(x=>x.name===b.dataset.d);if(!item)return;const txt=await readDailyBackupText(item);if(txt)await saveFile(item.name,txt)},
  archU:async()=>{const u=U(F.id);if(!u)return;const used=S.entries.some(e=>e.unitId===u.id||(e.alloc&&e.alloc[u.id]));
   if(used){if(!await ask(`${u.label} ليها حسابات. نخفيها من القوايم؟ حساباتها هتفضل في السجل`,'أيوه خبّيها','لأ'))return;u.archived=true}
   else{if(!await ask(`تمسح ${u.label}؟`,'امسح','لأ'))return;S.units=S.units.filter(x=>x!==u)}
@@ -896,7 +896,7 @@ SCR.backups={title:()=>'النسخ اليومية',
  html(){const list=P.bkList;
   return `<div class="form"><p class="hint" style="margin-bottom:var(--space-md)">المجلد: ${NATIVE?'Documents/3amarti-backups':'الذاكرة المحلية'}. يتحفظ نسخة يوميا تلقائي بحد أقصى ٣٠ يوم، والقديم بيتمسح تلقائي.</p>
    <button type="button" class="btn btn--primary btn--wide" data-act="runDailyBk" style="margin-bottom:var(--space-lg)">${I('save')}<span>احفظ نسخة النهاردة دلوقتي</span></button>
-   ${list===null?'<p class="loading">جاري قراءة النسخ</p>':list.length?`<ul class="ledger">${list.map(it=>`<li><div class="srow"><span class="who"><span class="nm">${esc(dstr(it.date))}</span><span class="sub">${esc(it.name)}</span></span></div><div class="row-acts"><button type="button" class="btn btn--sm" data-act="restBk" data-d="${esc(it.date)}">${I('repeat')}<span>استرجاع</span></button><button type="button" class="btn btn--sm" data-act="shareBk" data-d="${esc(it.date)}">${I('save')}<span>مشاركة</span></button></div></li>`).join('')}</ul>`:'<p class="hint">لسه مفيش نسخ يومية محفوظة</p>'}
+   ${list===null?'<p class="loading">جاري قراءة النسخ</p>':list.length?`<ul class="ledger">${list.map(it=>`<li><div class="srow"><span class="who"><span class="nm">${esc(dstr(it.date))}</span><span class="sub">${esc(it.name)}</span></span></div><div class="row-acts"><button type="button" class="btn btn--sm" data-act="restBk" data-d="${esc(it.name)}">${I('repeat')}<span>استرجاع</span></button><button type="button" class="btn btn--sm" data-act="shareBk" data-d="${esc(it.name)}">${I('save')}<span>مشاركة</span></button></div></li>`).join('')}</ul>`:'<p class="hint">لسه مفيش نسخ يومية محفوظة</p>'}
   </div>`},
  say(){const list=P.bkList;return list&&list.length?`النسخ اليومية. موجود ${num(list.length)} نسخة.`:'النسخ اليومية. لسه مفيش نسخ محفوظة.'}};
 
@@ -910,7 +910,9 @@ async function resolveBackupDir(){if(bkDir)return bkDir;
 async function writeDailyBackup(day=today()){if(!S.units.length)return false;
  const json=await buildBackupJson();
  if(NATIVE&&CP.Filesystem){const dir=await resolveBackupDir();if(!dir)return false;
-  await CP.Filesystem.writeFile({path:BK_DIR+'/emarti-'+day+'.json',data:json,directory:dir,encoding:'utf8',recursive:true});
+  /* Android 11+: a file left by an earlier install (e.g. before a reinstall) can't be overwritten, so fall back to emarti-DAY-2.json, -3, ... */
+  let ok=false;for(let i=1;i<=5&&!ok;i++){try{await CP.Filesystem.writeFile({path:BK_DIR+'/emarti-'+day+(i>1?'-'+i:'')+'.json',data:json,directory:dir,encoding:'utf8',recursive:true});ok=true}catch(e){}}
+  if(!ok)return false;
   try{const rd=await CP.Filesystem.readdir({path:BK_DIR,directory:dir});
    const files=(rd&&rd.files||[]).map(f=>typeof f==='string'?f:f.name).map(n=>{const m=BK_RE.exec(n);return m?{name:n,date:m[1]}:null}).filter(Boolean).sort((a,b)=>b.date.localeCompare(a.date));
    for(let i=0;i<files.length;i++)if(i>=BK_MAX_DAYS||isOlderThanDays(files[i].date,day,BK_MAX_DAYS))await CP.Filesystem.deleteFile({path:BK_DIR+'/'+files[i].name,directory:dir}).catch(()=>{})}catch(e){}
