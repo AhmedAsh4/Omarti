@@ -1,0 +1,22 @@
+node_modules/
+.remember/
+*.zip
+*.log
+
+# Android build output and IDE state
+android/.idea/
+android/.kotlin/
+android/build/
+android/app/build/
+android/.gradle/
+local.properties
+
+# Release signing: never commit
+*.keystore
+*.jks
+keystore.properties
+
+# Built release files
+dist/
+.impeccable/
+.claude/

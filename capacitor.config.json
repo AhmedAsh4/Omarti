@@ -1,0 +1,6 @@
+{
+  "appId": "com.ahmedash4.emarti",
+  "appName": "عمارتي",
+  "webDir": "www",
+  "android": { "adjustMarginsForEdgeToEdge": "force" }
+}

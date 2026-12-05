@@ -1,0 +1,414 @@
+{
+ "app": "emarti",
+ "v": 2,
+ "at": "2026-12-05T10:00:00.000Z",
+ "state": {
+  "settings": {
+   "building": "عمارة الياسمين",
+   "manager": "مدير العمارة",
+   "size": 22,
+   "look": "paper",
+   "digits": "ar",
+   "speak": false,
+   "rate": 0.9,
+   "openFund": 250000,
+   "haptics": true,
+   "currency": "جنيه",
+   "cc": "20",
+   "cats": null
+  },
+  "units": [
+   {
+    "id": "u0001",
+    "label": "شقة ١",
+    "name": "أحمد سمير",
+    "phone": "01000000000",
+    "closed": false,
+    "fee": 30000,
+    "open": 0
+   },
+   {
+    "id": "u0002",
+    "label": "شقة ٢",
+    "name": "منى عبد الله",
+    "phone": "01000000001",
+    "closed": false,
+    "fee": 30000,
+    "open": 0
+   },
+   {
+    "id": "u0003",
+    "label": "شقة ٣",
+    "name": "كريم فؤاد",
+    "phone": "01000000002",
+    "closed": false,
+    "fee": 30000,
+    "open": 0
+   },
+   {
+    "id": "u0004",
+    "label": "شقة ٤",
+    "name": "",
+    "phone": "",
+    "closed": true,
+    "fee": 0,
+    "open": 0
+   },
+   {
+    "id": "u0005",
+    "label": "شقة ٥",
+    "name": "هالة مصطفى",
+    "phone": "01000000004",
+    "closed": false,
+    "fee": 35000,
+    "open": 0
+   },
+   {
+    "id": "u0006",
+    "label": "شقة ٦",
+    "name": "يوسف رأفت",
+    "phone": "01000000005",
+    "closed": false,
+    "fee": 35000,
+    "open": 0
+   },
+   {
+    "id": "u0007",
+    "label": "شقة ٧",
+    "name": "سارة نبيل",
+    "phone": "01000000006",
+    "closed": false,
+    "fee": 35000,
+    "open": 45000
+   },
+   {
+    "id": "u0008",
+    "label": "شقة ٨",
+    "name": "عمر حسن",
+    "phone": "01000000007",
+    "closed": false,
+    "fee": 35000,
+    "open": 0
+   }
+  ],
+  "lastBackup": "2026-12-05",
+  "lastAutoBackup": "2026-12-05",
+  "entries": [
+   {
+    "id": "e0009",
+    "type": "charge",
+    "date": "2026-10-01",
+    "month": "2026-10",
+    "amount": 230000,
+    "cat": "حساب شهري",
+    "note": "",
+    "mode": "unit",
+    "alloc": {
+     "u0001": 30000,
+     "u0002": 30000,
+     "u0003": 30000,
+     "u0005": 35000,
+     "u0006": 35000,
+     "u0007": 35000,
+     "u0008": 35000
+    },
+    "photo": null,
+    "at": 1790838000000
+   },
+   {
+    "id": "e000a",
+    "type": "charge",
+    "date": "2026-11-01",
+    "month": "2026-11",
+    "amount": 230000,
+    "cat": "حساب شهري",
+    "note": "",
+    "mode": "unit",
+    "alloc": {
+     "u0001": 30000,
+     "u0002": 30000,
+     "u0003": 30000,
+     "u0005": 35000,
+     "u0006": 35000,
+     "u0007": 35000,
+     "u0008": 35000
+    },
+    "photo": null,
+    "at": 1793520000000
+   },
+   {
+    "id": "e000b",
+    "type": "charge",
+    "date": "2026-12-01",
+    "month": "2026-12",
+    "amount": 230000,
+    "cat": "حساب شهري",
+    "note": "",
+    "mode": "unit",
+    "alloc": {
+     "u0001": 30000,
+     "u0002": 30000,
+     "u0003": 30000,
+     "u0005": 35000,
+     "u0006": 35000,
+     "u0007": 35000,
+     "u0008": 35000
+    },
+    "photo": null,
+    "at": 1796112000000
+   },
+   {
+    "id": "e000c",
+    "type": "payment",
+    "unitId": "u0001",
+    "amount": 30000,
+    "date": "2026-10-03",
+    "note": "",
+    "at": 1791010800000
+   },
+   {
+    "id": "e000d",
+    "type": "payment",
+    "unitId": "u0002",
+    "amount": 30000,
+    "date": "2026-10-04",
+    "note": "",
+    "at": 1791097200000
+   },
+   {
+    "id": "e000e",
+    "type": "payment",
+    "unitId": "u0003",
+    "amount": 30000,
+    "date": "2026-10-06",
+    "note": "",
+    "at": 1791270000000
+   },
+   {
+    "id": "e000f",
+    "type": "payment",
+    "unitId": "u0005",
+    "amount": 35000,
+    "date": "2026-10-05",
+    "note": "",
+    "at": 1791183600000
+   },
+   {
+    "id": "e000g",
+    "type": "payment",
+    "unitId": "u0006",
+    "amount": 35000,
+    "date": "2026-10-09",
+    "note": "",
+    "at": 1791529200000
+   },
+   {
+    "id": "e000h",
+    "type": "payment",
+    "unitId": "u0008",
+    "amount": 35000,
+    "date": "2026-10-12",
+    "note": "",
+    "at": 1791788400000
+   },
+   {
+    "id": "e000i",
+    "type": "payment",
+    "unitId": "u0001",
+    "amount": 30000,
+    "date": "2026-11-02",
+    "note": "",
+    "at": 1793606400000
+   },
+   {
+    "id": "e000j",
+    "type": "payment",
+    "unitId": "u0002",
+    "amount": 30000,
+    "date": "2026-11-03",
+    "note": "",
+    "at": 1793692800000
+   },
+   {
+    "id": "e000k",
+    "type": "payment",
+    "unitId": "u0005",
+    "amount": 35000,
+    "date": "2026-11-04",
+    "note": "",
+    "at": 1793779200000
+   },
+   {
+    "id": "e000l",
+    "type": "payment",
+    "unitId": "u0006",
+    "amount": 35000,
+    "date": "2026-11-08",
+    "note": "",
+    "at": 1794124800000
+   },
+   {
+    "id": "e000m",
+    "type": "payment",
+    "unitId": "u0008",
+    "amount": 35000,
+    "date": "2026-11-15",
+    "note": "",
+    "at": 1794729600000
+   },
+   {
+    "id": "e000n",
+    "type": "payment",
+    "unitId": "u0007",
+    "amount": 35000,
+    "date": "2026-11-20",
+    "note": "",
+    "at": 1795161600000
+   },
+   {
+    "id": "e000o",
+    "type": "payment",
+    "unitId": "u0001",
+    "amount": 30000,
+    "date": "2026-12-02",
+    "note": "",
+    "at": 1796198400000
+   },
+   {
+    "id": "e000p",
+    "type": "payment",
+    "unitId": "u0005",
+    "amount": 35000,
+    "date": "2026-12-03",
+    "note": "",
+    "at": 1796284800000
+   },
+   {
+    "id": "e000q",
+    "type": "expense",
+    "date": "2026-10-01",
+    "amount": 120000,
+    "cat": "البواب",
+    "note": "",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": true,
+    "photo": null,
+    "at": 1790838000000
+   },
+   {
+    "id": "e000r",
+    "type": "expense",
+    "date": "2026-10-14",
+    "amount": 21000,
+    "cat": "كهرباء السلم",
+    "note": "",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": true,
+    "photo": null,
+    "at": 1791961200000
+   },
+   {
+    "id": "e000s",
+    "type": "expense",
+    "date": "2026-10-20",
+    "amount": 15000,
+    "cat": "النظافة",
+    "note": "",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": false,
+    "photo": null,
+    "at": 1792479600000
+   },
+   {
+    "id": "e000t",
+    "type": "expense",
+    "date": "2026-11-01",
+    "amount": 120000,
+    "cat": "البواب",
+    "note": "",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": true,
+    "photo": null,
+    "at": 1793520000000
+   },
+   {
+    "id": "e000u",
+    "type": "expense",
+    "date": "2026-11-14",
+    "amount": 23500,
+    "cat": "كهرباء السلم",
+    "note": "",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": true,
+    "photo": null,
+    "at": 1794643200000
+   },
+   {
+    "id": "e000v",
+    "type": "expense",
+    "date": "2026-11-18",
+    "amount": 60000,
+    "cat": "الأسانسير",
+    "note": "تغيير كابل",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": false,
+    "photo": null,
+    "at": 1794988800000
+   },
+   {
+    "id": "e000w",
+    "type": "expense",
+    "date": "2026-12-01",
+    "amount": 120000,
+    "cat": "البواب",
+    "note": "",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": true,
+    "photo": null,
+    "at": 1796112000000
+   },
+   {
+    "id": "e000x",
+    "type": "expense",
+    "date": "2026-12-03",
+    "amount": 18000,
+    "cat": "المياه",
+    "note": "",
+    "mode": "fund",
+    "alloc": {},
+    "fixed": false,
+    "photo": null,
+    "at": 1796284800000
+   },
+   {
+    "id": "e000y",
+    "type": "expense",
+    "date": "2026-11-25",
+    "amount": 140000,
+    "cat": "صيانة",
+    "note": "دهان المدخل",
+    "mode": "equal",
+    "alloc": {
+     "u0001": 20000,
+     "u0002": 20000,
+     "u0003": 20000,
+     "u0005": 20000,
+     "u0006": 20000,
+     "u0007": 20000,
+     "u0008": 20000
+    },
+    "fixed": false,
+    "photo": null,
+    "at": 1795593600000
+   }
+  ]
+ },
+ "photos": {}
+}
