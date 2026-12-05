@@ -20,3 +20,4 @@ keystore.properties
 dist/
 .impeccable/
 .claude/
+www/demo-backup.json

@@ -10,7 +10,7 @@ Offline, private, Arabic-first, and built to be readable with weak eyesight.
 
 [**⬇ Download the Android APK**](https://github.com/AhmedAsh4/Omarti/releases/latest/download/Omarti.apk)
 &nbsp;·&nbsp;
-[**Try it in your browser**](https://ahmedash4.github.io/Omarti/)
+[**Try the demo in your browser**](https://ahmedash4.github.io/Omarti/?demo)
 &nbsp;·&nbsp;
 [العربية](#بالعربي)
 
@@ -82,7 +82,9 @@ Local numbers that start with `0` are turned into international WhatsApp links w
 
 ### Try it with sample data
 
-[`demo/demo-backup.json`](demo/demo-backup.json) is a made-up 8-flat building with three months of history. Download it, then on the app's first screen tap **استرجاع نسخة** (restore a backup) and pick the file.
+Open **[the demo](https://ahmedash4.github.io/Omarti/?demo)**: a made-up 8-flat building with three months of history, held in memory only, so nothing you try is saved.
+
+The same building is in [`demo/demo-backup.json`](demo/demo-backup.json). To load it into the Android app, tap **استرجاع نسخة** (restore a backup) on the first screen and pick the file.
 
 ## Install
 
@@ -161,6 +163,6 @@ Please keep the accessibility rules: large controls, voice confirmation, and no 
 - كشف حساب لكل شقة وتقرير شهري PDF أو صورة.
 - تقدر تغير العملة وكود الدولة وبنود المصروفات من الإعدادات، فينفع لأي عمارة في أي بلد.
 
-**[حمّل البرنامج للأندرويد](https://github.com/AhmedAsh4/Omarti/releases/latest/download/Omarti.apk)** أو **[جرّبه في المتصفح](https://ahmedash4.github.io/Omarti/)**.
+**[حمّل البرنامج للأندرويد](https://github.com/AhmedAsh4/Omarti/releases/latest/download/Omarti.apk)** أو **[جرّب عمارة تجريبية في المتصفح](https://ahmedash4.github.io/Omarti/?demo)**.
 
 </div>
