@@ -104,6 +104,7 @@ h2.sec{margin:var(--space-xl) 0 var(--space-sm)}
 <style>
 .ledger{list-style:none;margin:0;padding:0;border-top:var(--rule-firm) solid var(--color-ink)}
 .ledger>li{border-bottom:var(--rule-hair) solid var(--color-rule)}
+.ledger>li[hidden]{display:none}
 .lrow{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);width:100%;min-height:3.6rem;padding:var(--space-sm) var(--space-xs);border:0;background:transparent;color:inherit;text-align:start;text-decoration:none;cursor:pointer;transition:background-color var(--dur-short) var(--ease-out)}
 .lrow:hover{background:var(--color-paper-2)}
 .lrow[aria-pressed=true]{background:var(--color-ink);color:var(--color-paper)}
@@ -390,12 +391,12 @@ async function makePdfDoc(o){
  return canvasesToPdf(pages)}
 
 /* ---------- navigation ---------- */
-let cur='home',P={},F=null,navDepth=0,homeF='all';
+let cur='home',P={},F=null,navDepth=0,homeF='all',findQ='';
 const SCR={};
 const FORMS=['expense','payment','unitEdit','compose','settings'];
 function head(title,back,extra){return `<header class="bar">${back?`<button type="button" class="btn btn--bare" data-act="back">${I('back')}<span>رجوع</span></button>`:''}<h1 tabindex="-1">${esc(title)}</h1>${extra||''}<button type="button" class="btn btn--bare" data-act="say" aria-label="اقرأ الشاشة بصوت عالي">${I('speak')}<span class="hide-sm">اقرأ</span></button></header>`}
 function paint(focusId){const s=SCR[cur];app.innerHTML=head(s.title(),cur!=='home',s.extra&&s.extra())+(ready?s.html():`<p class="loading">${esc(loadNote||'جاري تحميل الحسابات')}</p>`);if(focusId){const el=document.getElementById(focusId);if(el)el.focus({preventScroll:true})}}
-function render(){let n=location.hash.slice(1)||'home';const s=SCR[n];if(!s||(s.needs&&P[s.needs]==null))n='home';cur=n;if(cur==='home')navDepth=0;
+function render(){let n=location.hash.slice(1)||'home';const s=SCR[n];if(!s||(s.needs&&P[s.needs]==null))n='home';if(n!==cur)findQ='';cur=n;if(cur==='home')navDepth=0;
  if(ready&&SCR[n].init)SCR[n].init();paint();window.scrollTo(0,0);const h=app.querySelector('h1');if(h)h.focus({preventScroll:true})}
 function go(name,params,replace){if(params)Object.assign(P,params);const h='#'+name;if(location.hash===h){render();return}if(replace)location.replace(h);else{navDepth++;location.hash=name}}
 function back(){if(cur==='home')return;if(navDepth>0){navDepth--;history.back()}else go('home',null,true)}
@@ -552,7 +553,8 @@ const ACT={
 app.addEventListener('click',e=>{if(!NATIVE)return;const a=e.target.closest('a[href]');if(!a)return;const h=a.getAttribute('href');
  if(/^(https:\/\/wa\.me|tel:)/.test(h)){e.preventDefault();window.location.href=h}},true);
 app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f)f(b,e)});
-app.addEventListener('input',e=>{const s=SCR[cur];if(s.input)s.input(e)});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='find'){e.preventDefault();e.target.blur()}}); // Enter in the search box must never submit the payment form
+app.addEventListener('input',e=>{if(e.target.id==='find'){findQ=e.target.value;applyFind();return}const s=SCR[cur];if(s.input)s.input(e)});
 app.addEventListener('change',e=>{const s=SCR[cur];if(s.change)s.change(e)});
 app.addEventListener('submit',e=>{e.preventDefault();const s=SCR[cur];if(s.submit)s.submit(e.target)});
 $('#pvClose').onclick=()=>$('#pv').close();
@@ -569,10 +571,20 @@ const TPL=[{t:'اجتماع السكان',m:'السلام عليكم، فيه ا
 const eTitle=e=>e.type==='payment'?'دفعة من '+uName(U(e.unitId)):(e.type==='charge'?'':'مصروف: ')+e.cat;
 const choice=(id,act,v,label,on,extra='')=>`<button type="button" id="${id}" class="choice" data-act="${act}" data-v="${esc(v)}" ${extra} aria-pressed="${on}">${I('check')}<span>${esc(label)}</span></button>`;
 const linkRow=(to,ic,label,sub='')=>`<li><button type="button" class="lrow" data-act="go" data-to="${to}"><span class="lead">${I(ic)}<span class="who"><span class="nm">${esc(label)}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span></span>${I('chev')}</button></li>`;
-const flatRows=(flt='all')=>{const b=balances();
- const us=act().filter(u=>flt==='owed'?(b[u.id]||0)>0:flt==='paid'?!u.closed&&(b[u.id]||0)<=0:flt==='closed'?!!u.closed:true);
+// Apartment search: one box per screen filters every li[data-q] on it. Arabic letter variants and Arabic digits match their plain forms.
+const FIND_MIN=8;
+const fnorm=s=>nd(s).toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+const uKey=u=>fnorm([u.label,u.name,u.phone].join(' '))+' '+nd(u.phone).replace(/\D/g,'');
+const fHit=(key,raw)=>{const q=fnorm(raw);if(!q||key.includes(q))return true;
+ if(!/^[\d\s+-]+$/.test(q))return false;const d=q.replace(/\D/g,''),dz=d.replace(/^0+/,'');return d.length>=2&&key.includes(dz||d)};
+const findAttr=u=>{const k=uKey(u);return ` data-q="${esc(k)}"${fHit(k,findQ)?'':' hidden'}`};
+const findBox=n=>n<FIND_MIN?'':`<label class="fld"><span class="lbl">دوّر بالاسم أو رقم الموبايل</span><input id="find" type="search" autocomplete="off" enterkeyhint="search" value="${esc(findQ)}"></label>`;
+const findNone=us=>`<p id="findNone" class="hint" role="status"${us.some(u=>fHit(uKey(u),findQ))?' hidden':''}>مفيش شقة بالاسم أو الرقم ده</p>`;
+function applyFind(){let n=0;for(const li of app.querySelectorAll('li[data-q]')){const h=!fHit(li.dataset.q,findQ);li.hidden=h;if(!h)n++}const none=document.getElementById('findNone');if(none)none.hidden=n>0}
+const flatRows=(flt='all')=>{const b=balances(),all=act();
+ const us=all.filter(u=>flt==='owed'?(b[u.id]||0)>0:flt==='paid'?!u.closed&&(b[u.id]||0)<=0:flt==='closed'?!!u.closed:true);
  if(!us.length)return'<p class="hint" style="padding:var(--space-md) 0">مفيش شقق في التصنيف ده</p>';
- return `<ul class="ledger">${us.map(u=>{const sub=[u.name,!u.closed&&u.fee>0?fmt(u.fee)+' / شهر':''].filter(Boolean).join(' · ');return `<li><button type="button" class="lrow" data-act="stmt" data-u="${u.id}"><span class="who"><span class="nm">${esc(u.label)}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`}).join('')}</ul>`};
+ return `${findBox(all.length)}<ul class="ledger">${us.map(u=>{const sub=[u.name,!u.closed&&u.fee>0?fmt(u.fee)+' / شهر':''].filter(Boolean).join(' · ');return `<li${findAttr(u)}><button type="button" class="lrow" data-act="stmt" data-u="${u.id}"><span class="who"><span class="nm">${esc(u.label)}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`}).join('')}</ul>${findNone(us)}`};
 
 SCR.home={title:()=>S.settings.building||'عمارتي',
  extra:()=>`<button type="button" class="btn btn--bare" data-act="go" data-to="settings" aria-label="الإعدادات">${I('gear')}</button>`,
@@ -694,7 +706,7 @@ SCR.payment={title:()=>(F&&F.editId)?'تعديل دفعة':'دفعة من ساك
   if(e){F={kind:'pay',editId:e.id,unit:e.unitId,amt:fmtIn(e.amount),auto:false,date:e.date||today(),note:e.note||'',err:''};return}
   F={kind:'pay',editId:null,unit:P.unit||null,amt:'',auto:true,date:today(),note:'',err:''};if(F.unit){const u=U(F.unit),b=balances()[F.unit]||0,fe=unitFee(u);F.amt=b>0?fmtIn(b):fe>0?fmtIn(fe):''}},
  html(){const b=balances(),payUs=act().filter(u=>!u.closed||(b[u.id]||0)>0||u.id===F.unit);return `<form id="px" class="form" novalidate>${errHtml()}
-  <fieldset><legend>مين اللي دفع</legend><ul class="ledger">${payUs.map(u=>`<li><button type="button" id="pu-${u.id}" class="lrow" data-act="pickU" data-u="${u.id}" aria-pressed="${F.unit===u.id}"><span class="who"><span class="nm">${esc(u.label)}</span>${u.name?`<span class="sub">${esc(u.name)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`).join('')||'<li class="srow">كل الشقق مغلقة</li>'}</ul></fieldset>
+  <fieldset><legend>مين اللي دفع</legend>${findBox(act().length)}<ul class="ledger">${payUs.map(u=>`<li${findAttr(u)}><button type="button" id="pu-${u.id}" class="lrow" data-act="pickU" data-u="${u.id}" aria-pressed="${F.unit===u.id}"><span class="who"><span class="nm">${esc(u.label)}</span>${u.name?`<span class="sub">${esc(u.name)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`).join('')||'<li class="srow">كل الشقق مغلقة</li>'}</ul>${payUs.length?findNone(payUs):''}</fieldset>
   <label class="fld"><span class="lbl">المبلغ اللي اتدفع (${esc(ccy())})</span><input id="amt" inputmode="decimal" autocomplete="off" value="${esc(F.amt)}"></label>
   <label class="fld"><span class="lbl">ملاحظة، لو حابب</span><input id="note" value="${esc(F.note)}"></label>
   <label class="fld"><span class="lbl">التاريخ</span><input id="date" type="date" value="${esc(F.date)}"></label>
