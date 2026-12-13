@@ -466,7 +466,7 @@ function entryMsg(e,u){const b=Math.max(balances()[u.id]||0,0);
 const groupMsg=e=>lines([S.settings.building,entryLine(e),shareTxt(e),sig()]);
 const remindMsg=(u,b)=>lines(['السلام عليكم'+(u.name?' أستاذ/ة '+u.name:''),`للتذكير: المطلوب من ${u.label}${S.settings.building?' في '+S.settings.building:''} هو ${fmt(b)}.`,'شكرا لحضرتك.',sig()]);
 function receiptMsg(e){const u=U(e.unitId)||{label:'شقة محذوفة',name:'',phone:''},b=Math.max(balances()[e.unitId]||0,0);
- return lines([S.settings.building,`اتاستلم ${fmt(e.amount)} من ${uName(U(e.unitId))} بتاريخ ${dstr(e.date)}${e.note?' ('+e.note+')':''}.`,b?`الباقي على ${u.label}: ${fmt(b)}.`:`حساب ${u.label} خالص. شكرا لحضرتك.`,sig()])}
+ return lines([`اتستلم ${fmt(e.amount)} من ${uName(U(e.unitId))} بتاريخ ${dstr(e.date)}${e.note?' ('+e.note+')':''}.`,b?`الباقي على ${u.label}: ${fmt(b)}.`:`حساب ${u.label} خالص. شكرا لحضرتك.`,sig()])}
 function receiptImg(e){const u=U(e.unitId)||{label:'شقة محذوفة',name:'',phone:''},b=Math.max(balances()[e.unitId]||0,0);
  return makeImage({title:'إيصال استلام نقدية',sub:S.settings.building,sections:[{noHead:1,cols:[{t:'',w:.42},{t:'',w:.58}],
   rows:[['الشقة',u.label],['الاسم',u.name||'-'],['المبلغ',fmt(e.amount)],['التاريخ',dstr(e.date)],['ملاحظة',e.note||'-'],['الباقي على الشقة',fmt(b)]]}],foot:S.settings.manager?'المستلم: '+S.settings.manager:''})}
@@ -482,7 +482,7 @@ function entryActsHtml(e){if(!e)return'';const a=[];
 /* settings.autoRc: after a new payment, open WhatsApp with the text receipt or the share sheet with the receipt image. The user still presses send. */
 function autoReceipt(e){const m=S.settings.autoRc;
  if(m==='text'){const u=U(e.unitId),url=wa(u?normPhone(u.phone):'',receiptMsg(e));if(NATIVE)window.location.href=url;else window.open(url,'_blank','noopener');return}
- if(m==='photo')receiptImg(e).then(b=>saveFile(receiptName(e),b,receiptMsg(e))).catch(()=>announce('مقدرتش أعمل صورة الإيصال'))}
+ if(m==='photo')receiptImg(e).then(b=>saveFile(receiptName(e),b)).catch(()=>announce('مقدرتش أعمل صورة الإيصال'))}
 function openSend(o){P.send={...o,sent:new Set()};go('send')}
 
 function stmtRows(u){const rows=[];let run=u.open||0;if(u.open)rows.push({date:'',desc:'رصيد سابق',plus:u.open>0?u.open:0,minus:u.open<0?-u.open:0,bal:run});
@@ -614,7 +614,7 @@ const ACT={
  stImg:async b=>{const u=U(b.dataset.u);await saveFile('كشف '+u.label+'.png',await stmtImg(u))},
  stPdf:b=>exportStmtPdf(b.dataset.u,b),
  rcImg:async b=>{const e=S.entries.find(x=>x.id===b.dataset.id);if(!e)return;if(b)b.disabled=true;
-  try{await saveFile(receiptName(e),await receiptImg(e),receiptMsg(e))}finally{if(b)b.disabled=false}},
+  try{await saveFile(receiptName(e),await receiptImg(e))}finally{if(b)b.disabled=false}},
  remindAll:()=>{const b=balances();openSend({title:'تذكير اللي عليهم فلوس',ids:act().filter(u=>b[u.id]>0).map(u=>u.id),text:u=>remindMsg(u,balances()[u.id]||0)})},
  hf:b=>{F.f=b.dataset.v;haptic('tap');paint(b.id)},
  uf:b=>{homeF=b.dataset.v;haptic('tap');paint(b.id)},
@@ -773,20 +773,27 @@ function groupAct(e,pri){return SHARE&&e.photo
  ?{icon:'img',pri,label:'ابعت الفاتورة والملخص للجروب',fn:async()=>{const d=await getPhoto(e.photo);if(d)saveFile('فاتورة.jpg',await (await fetch(d)).blob(),groupMsg(e))}}
  :{icon:'chat',pri,label:'ابعت ملخص لجروب العمارة',href:wa('',groupMsg(e))}}
 
+/* monthly maintenance payment: the checkbox writes this note, following the payment date's month */
+const M_NOTE='مصاريف الصيانة عن شهر ',mNote=d=>M_NOTE+mstr((d||today()).slice(0,7));
 SCR.payment={title:()=>(F&&F.editId)?'تعديل دفعة':'دفعة من ساكن',
  init(){if(F&&F.kind==='pay')return;
   const e=P.eid?S.entries.find(x=>x.id===P.eid&&x.type==='payment'):null;P.eid=null;
-  if(e){F={kind:'pay',editId:e.id,unit:e.unitId,amt:fmtIn(e.amount),auto:false,date:e.date||today(),note:e.note||'',err:''};return}
-  F={kind:'pay',editId:null,unit:P.unit||null,amt:'',auto:true,date:today(),note:'',err:''};if(F.unit){const u=U(F.unit),b=balances()[F.unit]||0,fe=unitFee(u);F.amt=b>0?fmtIn(b):fe>0?fmtIn(fe):''}},
+  if(e){F={kind:'pay',editId:e.id,unit:e.unitId,amt:fmtIn(e.amount),auto:false,date:e.date||today(),note:e.note||'',monthly:(e.note||'').startsWith(M_NOTE),err:''};return}
+  F={kind:'pay',editId:null,unit:P.unit||null,amt:'',auto:true,date:today(),note:'',monthly:false,err:''};if(F.unit){const u=U(F.unit),b=balances()[F.unit]||0,fe=unitFee(u);F.amt=b>0?fmtIn(b):fe>0?fmtIn(fe):''}},
  html(){const b=balances(),payUs=S.units.filter(u=>(!u.archived&&(!u.closed||(b[u.id]||0)>0))||u.id===F.unit);return `<form id="px" class="form" novalidate>${errHtml()}
   <fieldset><legend>مين اللي دفع</legend>${findBox(act().length)}<ul class="ledger">${payUs.map(u=>`<li${findAttr(u)}><button type="button" id="pu-${u.id}" class="lrow" data-act="pickU" data-u="${u.id}" aria-pressed="${F.unit===u.id}"><span class="who"><span class="nm">${esc(u.label)}</span>${u.name?`<span class="sub">${esc(u.name)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`).join('')||'<li class="srow">كل الشقق مغلقة</li>'}</ul>${payUs.length?findNone(payUs):''}</fieldset>
   <label class="fld"><span class="lbl">المبلغ اللي اتدفع (${esc(ccy())})</span><input id="amt" inputmode="decimal" autocomplete="off" value="${esc(F.amt)}"></label>
+  <label class="chk-row"><input id="monthly" type="checkbox" ${F.monthly?'checked':''}><span>مصاريف الصيانة الشهرية</span></label>
   <label class="fld"><span class="lbl">ملاحظة، لو حابب</span><input id="note" value="${esc(F.note)}"></label>
   <label class="fld"><span class="lbl">التاريخ</span><input id="date" type="date" value="${esc(F.date)}"></label>
   <button type="submit" class="btn btn--primary btn--wide">${F.editId?'احفظ التعديل':'احفظ الدفعة'}</button>
   ${F.editId?`<button type="button" class="btn btn--bare btn--wide" data-act="del" data-id="${esc(F.editId)}" style="margin-top:var(--space-md)">${I('trash')}<span>امسح الدفعة</span></button>`:''}</form>`},
  say:()=>'اختار الشقة اللي دفعت، واكتب المبلغ، وبعدين احفظ.'+(F&&F.unit?' الشقة المختارة '+uName(U(F.unit)):''),
- input(e){const t=e.target;if(t.id==='amt'){F.amt=t.value;F.auto=false}else if(t.id==='note')F.note=t.value;else if(t.id==='date')F.date=t.value},
+ input(e){const t=e.target;if(t.id==='amt'){F.amt=t.value;F.auto=false}else if(t.id==='note')F.note=t.value;
+  else if(t.id==='date'){F.date=t.value;if(F.monthly)F.note=mNote(F.date)}
+  else if(t.id==='monthly'){F.monthly=t.checked;if(F.monthly)F.note=mNote(F.date);else if(F.note.startsWith(M_NOTE))F.note=''}
+  else return;const n=$('#note');if(n&&n.value!==F.note)n.value=F.note},
+ change(e){if(e.target.id==='monthly')this.input(e)},
  submit(){F.err='';const b=balances(),payUs=S.units.filter(u=>(!u.archived&&(!u.closed||(b[u.id]||0)>0))||u.id===F.unit);if(!F.unit)return fail('اختار الشقة اللي دفعت',payUs[0]?'pu-'+payUs[0].id:null);const a=toP(F.amt);if(!(a>0))return fail('اكتب المبلغ بالأرقام','amt');
   if(F.editId){const orig=S.entries.find(x=>x.id===F.editId);
    if(orig){Object.assign(orig,{unitId:F.unit,amount:a,date:F.date||today(),note:F.note.trim()});putEntry(orig);F=null;haptic('ok');toast('اتعدلت الدفعة');back();return}}
@@ -794,7 +801,7 @@ SCR.payment={title:()=>(F&&F.editId)?'تعديل دفعة':'دفعة من ساك
   const u=U(e.unitId),p=normPhone(u.phone),left=Math.max(balances()[u.id]||0,0);autoReceipt(e);
   done(`اتحفظت دفعة ${fmt(a)} من ${uName(u)}. ${left?'الباقي عليه '+fmt(left):'حسابه بقى خالص'}. المتبقي في الصندوق: ${fundTxt(fund())}`,[
    p?{icon:'chat',pri:1,label:'ابعت إيصال للساكن على واتساب',href:wa(p,receiptMsg(e))}:{icon:'phone',label:'مفيش رقم للساكن، أضف رقم',fn:()=>{F=null;go('unitEdit',{uid:u.id})}},
-   {icon:SHARE?'img':'save',label:SHARE?'ابعت الإيصال صورة':'احفظ الإيصال صورة',fn:async()=>saveFile(receiptName(e),await receiptImg(e),receiptMsg(e))},
+   {icon:SHARE?'img':'save',label:SHARE?'ابعت الإيصال صورة':'احفظ الإيصال صورة',fn:async()=>saveFile(receiptName(e),await receiptImg(e))},
    {icon:'pay',label:'سجّل دفعة تانية',fn:()=>{F=null;P.unit=null;go('payment',null,true)}}])}};
 
 SCR.done={needs:'done',title:()=>'تم',html(){const d=P.done;return `<section class="sheet" style="margin-bottom:var(--space-lg)"><p class="done">${I('check')}<span>${esc(d.msg)}</span></p></section><div class="stack form">${d.acts.map((a,i)=>a.href
