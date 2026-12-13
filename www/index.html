@@ -207,7 +207,7 @@ folder:'<path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-
 const I=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 
 /* ---------- state ---------- */
-const DEF={settings:{building:'',manager:'',size:18,look:'paper',digits:'ar',speak:true,rate:.9,openFund:0,haptics:true,currency:'جنيه',cc:'20',cats:null},units:[],lastBackup:null,lastAutoBackup:null};
+const DEF={settings:{building:'',manager:'',size:18,look:'paper',digits:'ar',speak:true,rate:.9,openFund:0,haptics:true,currency:'جنيه',cc:'20',cats:null,autoRc:'off'},units:[],lastBackup:null,lastAutoBackup:null};
 let S={...structuredClone(DEF),entries:[]};
 let ready=false,mode='local',memOnly=false,tts=null,loadNote='';
 const mergeMain=m0=>{const m=m0?JSON.parse(JSON.stringify(m0)):null;S.settings={...DEF.settings,...((m&&m.settings)||{})};S.units=(m&&m.units)||[];S.lastBackup=(m&&m.lastBackup)||null;S.lastAutoBackup=(m&&m.lastAutoBackup)||null};
@@ -479,6 +479,10 @@ function entryActsHtml(e){if(!e)return'';const a=[];
  if(e.type!=='charge')a.push(`<button type="button" class="btn btn--sm" data-act="editE" data-id="${esc(e.id)}">${I('edit')}<span>تعديل</span></button>`);
  a.push(`<button type="button" class="btn btn--sm btn--bare" data-act="del" data-id="${esc(e.id)}">${I('trash')}<span>امسح</span></button>`);
  return a.join('')}
+/* settings.autoRc: after a new payment, open WhatsApp with the text receipt or the share sheet with the receipt image. The user still presses send. */
+function autoReceipt(e){const m=S.settings.autoRc;
+ if(m==='text'){const u=U(e.unitId),url=wa(u?normPhone(u.phone):'',receiptMsg(e));if(NATIVE)window.location.href=url;else window.open(url,'_blank','noopener');return}
+ if(m==='photo')receiptImg(e).then(b=>saveFile(receiptName(e),b,receiptMsg(e))).catch(()=>announce('مقدرتش أعمل صورة الإيصال'))}
 function openSend(o){P.send={...o,sent:new Set()};go('send')}
 
 function stmtRows(u){const rows=[];let run=u.open||0;if(u.open)rows.push({date:'',desc:'رصيد سابق',plus:u.open>0?u.open:0,minus:u.open<0?-u.open:0,bal:run});
@@ -586,7 +590,7 @@ const ACT={
   toast(`اتضاف ${num(added.length)} مصروف للشهر (${fmt(tot)})`,()=>{S.entries=S.entries.filter(x=>!added.includes(x.id));delEntry();paint();announce('اتلغى التكرار')})},
  qPay:b=>{const u=U(b.dataset.u),a=+b.dataset.a;if(!u||!(a>0))return;
   const e={id:uid(),type:'payment',unitId:u.id,amount:a,date:today(),note:'',at:Date.now()};S.entries.push(e);putEntry(e);haptic('ok');paint();
-  toast(`اتسجل ${fmt(a)} من ${uName(u)}. المتبقي في الصندوق ${fundTxt(fund())}`,()=>{S.entries=S.entries.filter(x=>x.id!==e.id);delEntry();paint();announce('اتلغت الدفعة')})},
+  toast(`اتسجل ${fmt(a)} من ${uName(u)}. المتبقي في الصندوق ${fundTxt(fund())}`,()=>{S.entries=S.entries.filter(x=>x.id!==e.id);delEntry();paint();announce('اتلغت الدفعة')});autoReceipt(e)},
  tpl:b=>{F.text=TPL[+b.dataset.i].m.replace('{cur}',ccy());paint('msg');announce('اكتب مكان النقط. '+F.text)},
  rmImg:()=>{F.photo=null;F.photoRemoved=true;paint()},
  viewPh:async b=>{const d=await getPhoto(b.dataset.id);if(!d||!d.startsWith('data:image/')){announce('الصورة مش موجودة');return}$('#pvImg').src=d;$('#pv').showModal()},
@@ -787,7 +791,7 @@ SCR.payment={title:()=>(F&&F.editId)?'تعديل دفعة':'دفعة من ساك
   if(F.editId){const orig=S.entries.find(x=>x.id===F.editId);
    if(orig){Object.assign(orig,{unitId:F.unit,amount:a,date:F.date||today(),note:F.note.trim()});putEntry(orig);F=null;haptic('ok');toast('اتعدلت الدفعة');back();return}}
   const e={id:uid(),type:'payment',unitId:F.unit,amount:a,date:F.date||today(),note:F.note.trim(),at:Date.now()};S.entries.push(e);putEntry(e);F=null;
-  const u=U(e.unitId),p=normPhone(u.phone),left=Math.max(balances()[u.id]||0,0);
+  const u=U(e.unitId),p=normPhone(u.phone),left=Math.max(balances()[u.id]||0,0);autoReceipt(e);
   done(`اتحفظت دفعة ${fmt(a)} من ${uName(u)}. ${left?'الباقي عليه '+fmt(left):'حسابه بقى خالص'}. المتبقي في الصندوق: ${fundTxt(fund())}`,[
    p?{icon:'chat',pri:1,label:'ابعت إيصال للساكن على واتساب',href:wa(p,receiptMsg(e))}:{icon:'phone',label:'مفيش رقم للساكن، أضف رقم',fn:()=>{F=null;go('unitEdit',{uid:u.id})}},
    {icon:SHARE?'img':'save',label:SHARE?'ابعت الإيصال صورة':'احفظ الإيصال صورة',fn:async()=>saveFile(receiptName(e),await receiptImg(e),receiptMsg(e))},
@@ -923,6 +927,8 @@ SCR.settings={title:()=>'الإعدادات',
   <div class="choices" style="margin-top:var(--space-xs)">${ch('rate',.8,'بطيء')}${ch('rate',.9,'متوسط')}${ch('rate',1,'عادي')}</div>
   <button type="button" class="btn" data-act="test" style="margin-top:var(--space-sm)">${I('speak')}<span>جرّب الصوت</span></button>
   <h2 class="sec">الاهتزاز</h2><div class="choices">${ch('haptics','1','شغال')}${ch('haptics','0','مقفول')}</div>
+  <h2 class="sec">إيصال تلقائي بعد كل دفعة</h2><div class="choices">${ch('autoRc','off','مقفول')}${ch('autoRc','text','رسالة')}${ch('autoRc','photo','صورة')}</div>
+  <p class="hint" style="margin-top:var(--space-xs)">بعد ما تسجل دفعة، البرنامج يفتح واتساب والإيصال جاهز، وانت تضغط إرسال</p>
   <h2 class="sec">بيانات العمارة</h2><form id="sx" novalidate>
   <label class="fld"><span class="lbl">اسم العمارة</span><input id="bld" value="${esc(s.building)}"></label>
   <label class="fld"><span class="lbl">اسمك، في آخر الرسايل</span><input id="mgr" value="${esc(s.manager)}"></label>
