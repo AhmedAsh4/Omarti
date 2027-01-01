@@ -227,7 +227,7 @@ folder:'<path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-
 const I=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||''}</svg>`;
 
 /* ---------- state ---------- */
-const DEF={settings:{building:'',manager:'',size:18,look:'paper',digits:'ar',speak:true,rate:.9,openFund:0,haptics:true,currency:'جنيه',cc:'20',cats:null,autoRc:'off'},units:[],lastBackup:null,lastAutoBackup:null};
+const DEF={settings:{building:'',manager:'',size:18,look:'paper',digits:'ar',speak:true,rate:.9,openFund:0,haptics:true,currency:'جنيه',cc:'20',cats:null,autoRc:'off',rcNo:0,round:true},units:[],lastBackup:null,lastAutoBackup:null};
 let S={...structuredClone(DEF),entries:[],rev:null};
 let ready=false,mode='local',memOnly=false,loadFail=false,tts=null,loadNote='';
 const mergeMain=m0=>{const m=m0?JSON.parse(JSON.stringify(m0)):null;S.settings={...DEF.settings,...((m&&m.settings)||{})};S.units=(m&&m.units)||[];S.lastBackup=(m&&m.lastBackup)||null;S.lastAutoBackup=(m&&m.lastAutoBackup)||null};
@@ -325,13 +325,21 @@ const toP=s=>{const r=readAmt(s);return r.p===undefined?NaN:r.p};
 const act=()=>S.units.filter(u=>!u.archived);
 const openU=()=>act().filter(u=>!u.closed);
 const unitFee=u=>(u&&!u.closed&&u.fee>0)?u.fee:0;
-const inCharge=(e,m)=>e.type==='charge'&&(e.cat==='اشتراك شهري'||e.cat==='حساب شهري')&&(e.month===m||(!e.month&&!!e.date&&e.date.startsWith(m)));
+/* Three kinds of record have stayed the same since the first version, so a backup adds up the same in any version of the app:
+   - other income (roof antenna, garage) is a payment that belongs to no flat: unitId 'other', and src says what it is
+   - a waiver or an extra on one flat is a charge with kind 'adjust'. Its amount can be negative. The fund is not touched
+   - money collected before a job is paid is a charge with kind 'job'. The fund grows as the flats pay, and the job itself is a later expense */
+const OTHER='other';
+const isInc=e=>e.type==='payment'&&e.unitId===OTHER;
+const isJob=e=>e.type==='charge'&&e.kind==='job';
+const isAdj=e=>e.type==='charge'&&e.kind==='adjust';
+const inCharge=(e,m)=>e.type==='charge'&&!e.kind&&(e.cat==='اشتراك شهري'||e.cat==='حساب شهري')&&(e.month===m||(!e.month&&!!e.date&&e.date.startsWith(m)));
 const hasMonthCharge=m=>S.entries.some(e=>inCharge(e,m));
 /* skip: flats taken out of that month by hand, so they are not offered again */
 const billedU=(id,m)=>S.entries.some(e=>inCharge(e,m)&&((e.alloc&&id in e.alloc)||(Array.isArray(e.skip)&&e.skip.includes(id))));
 const toBill=m=>openU().filter(u=>u.fee>0&&!billedU(u.id,m));
 /* months with no dues at all between the first billed month and the last one */
-function missedMonths(){const ms=S.entries.filter(e=>e.type==='charge'&&(e.month||e.date)).map(e=>e.month||e.date.slice(0,7)).filter(m=>/^20\d\d-\d\d$/.test(m)).sort();
+function missedMonths(){const ms=S.entries.filter(e=>e.type==='charge'&&!e.kind&&(e.month||e.date)).map(e=>e.month||e.date.slice(0,7)).filter(m=>/^20\d\d-\d\d$/.test(m)).sort();
  const out=[];if(ms.length)for(let m=prevMonth(today().slice(0,7));m>ms[0]&&out.length<36;m=prevMonth(m))if(!hasMonthCharge(m))out.push(m);return out}
 const U=id=>S.units.find(u=>u.id===id);
 /* flat names follow the chosen digits, whatever style they were typed in */
@@ -361,6 +369,9 @@ const lines=a=>a.filter(Boolean).join('\n');
 const statusHtml=b=>b>0?`<span class="fig-sm">${esc(fmt(b))}</span><span class="tag tag--out">عليه</span>`:b<0?`<span class="fig-sm">${esc(fmt(-b))}</span><span class="tag tag--in">ليه</span>`:'<span class="tag tag--in">خالص</span>';
 const unitStatusHtml=(u,b)=>u&&u.closed?'<span class="tag tag--muted">مغلق</span>'+(b>0?`<span class="fig-sm">${esc(fmt(b))}</span><span class="tag tag--out">عليه</span>`:b<0?`<span class="fig-sm">${esc(fmt(-b))}</span><span class="tag tag--in">ليه</span>`:''):statusHtml(b);
 const repUnitName=r=>uName(r.u)+(r.u.archived?' (متشالة)':'');
+/* balance, and how old the oldest debt is */
+const repOwe=(r,m)=>{const l=r.bal>0?lateTxt(r.debts,m):'';return repUnitBalTxt(r)+(l?'، '+l:'')};
+const adjRows=d=>d.adjs.map(e=>[dshort(e.date),eTitle(e)+(e.note?'، '+e.note:''),fmt(Math.abs(e.amount))]);
 const repUnitBalTxt=r=>r.u.closed?(r.bal>0?'مغلق (عليه '+fmt(r.bal)+')':r.bal<0?'مغلق (ليه '+fmt(-r.bal)+')':'مغلق'):(r.bal>0?fmt(r.bal):r.bal<0?'ليه '+fmt(-r.bal):'خالص');
 
 /* What is recorded counts now. An entry dated after this month is counted with this month until its own month comes,
@@ -369,6 +380,19 @@ const eMonth=(e,now=today().slice(0,7))=>{const m=e.date?e.date.slice(0,7):'';re
 /* m ('YYYY-MM') = balance at the end of that month; no m = live balance */
 function balances(m){const b={},now=today().slice(0,7);S.units.forEach(u=>b[u.id]=u.open||0);
  for(const e of S.entries){if(m&&eMonth(e,now)>m)continue;if(e.type==='payment'){if(e.unitId in b)b[e.unitId]-=e.amount}else if(e.alloc){for(const k in e.alloc)if(k in b)b[k]+=e.alloc[k]}}return b}
+/* What each flat still owes, oldest first: {id: [{id, from: 'YYYY-MM' or '' for before the app, left}]}. Every payment and waiver settles the oldest debt first. */
+function unpaid(m){const now=today().slice(0,7),out={},credit={};
+ for(const u of S.units){const o=u.open||0;out[u.id]=o>0?[{id:null,from:'',date:'',left:o}]:[];credit[u.id]=o<0?-o:0}
+ for(const e of S.entries){if(m&&eMonth(e,now)>m)continue;if(e.type==='payment'){if(e.unitId in credit)credit[e.unitId]+=e.amount;continue}
+  if(e.alloc)for(const k in e.alloc)if(k in out){const v=e.alloc[k];if(v<0)credit[k]-=v;else if(v)out[k].push({id:e.id,from:e.month||(e.date||'').slice(0,7),date:e.date||'',left:v})}}
+ for(const k in out){let c=credit[k];out[k].sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:a.date<b.date?-1:a.date>b.date?1:0);
+  out[k]=out[k].filter(d=>{const t=Math.min(c,d.left);c-=t;d.left-=t;return d.left>0})}
+ return out}
+const monthsApart=(a,b)=>(+b.slice(0,4)-a.slice(0,4))*12+(+b.slice(5,7)-a.slice(5,7));
+/* debts: one flat's list from unpaid(). Empty while nothing is older than month m */
+const lateTxt=(debts,m=today().slice(0,7))=>{const d=debts&&debts[0];if(!d)return'';if(!d.from)return'من قبل البرنامج';const n=monthsApart(d.from,m);
+ return n<1?'':n===1?'متأخر شهر':n===2?'متأخر شهرين':`متأخر ${num(n)} ${n<11?'شهور':'شهر'}`};
+const sinceTxt=(debts,m=today().slice(0,7))=>{const d=debts&&debts[0];return!d||(d.from&&d.from>=m)?'':d.from?'من '+mstr(d.from):'من قبل البرنامج'};
 function fund(){let f=S.settings.openFund||0;for(const e of S.entries){if(e.type==='payment')f+=e.amount;else if(e.type==='expense')f-=e.amount}return f}
 function splitW(total,ids,w){const sw=ids.reduce((s,id)=>s+(w(id)||0),0);if(!sw)return null;const al={};let used=0;
  ids.forEach(id=>{al[id]=Math.floor(total*(w(id)||0)/sw);used+=al[id]});let r=total-used;
@@ -573,6 +597,15 @@ setInterval(newDay,60000);for(const ev of['visibilitychange','focus','pageshow']
 function refresh(){if(!ready)return;if(FORMS.includes(cur))return;const s=SCR[cur];if(s.needs&&P[s.needs]==null)return;const y=window.scrollY;paint();window.scrollTo(0,y)}
 
 /* ---------- messages ---------- */
+/* payments saved before this was asked have no method, and say nothing about it */
+const HOWS=[['cash','نقدي'],['insta','إنستاباي'],['bank','تحويل بنكي']];
+const payHow=e=>HOWS.some(h=>h[0]===e.how)?e.how:'cash';
+const howTxt=e=>(HOWS.find(h=>h[0]===e.how)||['',''])[1];
+/* receipts are numbered in order from this version on. A number is never used twice, even after its payment is deleted */
+const lastNo=()=>S.entries.reduce((m,e)=>e.no>m?e.no:m,S.settings.rcNo||0);
+const giveNo=e=>{if(!e.no)e.no=lastNo()+1;S.settings.rcNo=Math.max(lastNo(),e.no)};
+/* a flat usually pays the same way each time */
+const lastHow=id=>{const e=S.entries.filter(e=>e.type==='payment'&&e.unitId===id&&e.how).sort(byDate).pop();return e?payHow(e):'cash'};
 function shareTxt(e){if(!e.alloc||!Object.keys(e.alloc).length)return'اتخصم من الصندوق. المتبقي في الصندوق: '+fundTxt(fund());
  const v=Object.values(e.alloc);const same=v.every(a=>a===v[0]);
  return same?'على كل شقة: '+fmt(v[0]):Object.entries(e.alloc).map(([id,a])=>uName(U(id))+': '+fmt(a)).join('\n')}
@@ -580,15 +613,15 @@ const entryLine=e=>{const n=e.note?' ('+e.note+')':'';return e.type==='charge'?`
 function entryMsg(e,u){const b=Math.max(balances()[u.id]||0,0);
  return lines(['السلام عليكم'+(u.name?' أستاذ/ة '+u.name:''),S.settings.building,entryLine(e),`نصيب ${uLab(u)}: ${fmt(e.alloc[u.id])}.`,`المطلوب من ${uLab(u)} دلوقتي: ${fmt(b)}.`,sig()])}
 const groupMsg=e=>lines([S.settings.building,entryLine(e),shareTxt(e),sig()]);
-const remindMsg=(u,b)=>lines(['السلام عليكم'+(u.name?' أستاذ/ة '+u.name:''),`للتذكير: المطلوب من ${uLab(u)}${S.settings.building?' في '+S.settings.building:''} هو ${fmt(b)}.`,'شكرا لحضرتك.',sig()]);
+const remindMsg=(u,b)=>lines(['السلام عليكم'+(u.name?' أستاذ/ة '+u.name:''),`للتذكير: المطلوب من ${uLab(u)}${S.settings.building?' في '+S.settings.building:''} هو ${fmt(b)}${sinceTxt(unpaid()[u.id])?'، '+sinceTxt(unpaid()[u.id]):''}.`,'شكرا لحضرتك.',sig()]);
 /* the flat's balance right after this payment, so an old receipt sent again still says what it said then */
 function balAfter(e){const u=U(e.unitId),row=u&&stmtRows(u).find(r=>r.id===e.id);return row?row.bal:0}
 function receiptMsg(e){const u=U(e.unitId),b=balAfter(e);
- return lines([`اتستلم ${fmt(e.amount)} من ${uName(u)} بتاريخ ${dstr(e.date)}${e.note?' ('+e.note+')':''}.`,b>0?`الباقي على ${uLab(u)} بعد الدفعة: ${fmt(b)}.`:b<0?`حساب ${uLab(u)} خالص وليها رصيد ${fmt(-b)}. شكرا لحضرتك.`:`حساب ${uLab(u)} خالص. شكرا لحضرتك.`,sig()])}
+ return lines([`${e.no?`إيصال رقم ${num(e.no)}. `:''}اتستلم ${fmt(e.amount)}${howTxt(e)?' '+howTxt(e):''} من ${uName(u)} بتاريخ ${dstr(e.date)}${e.note?' ('+e.note+')':''}.`,b>0?`الباقي على ${uLab(u)} بعد الدفعة: ${fmt(b)}.`:b<0?`حساب ${uLab(u)} خالص وليها رصيد ${fmt(-b)}. شكرا لحضرتك.`:`حساب ${uLab(u)} خالص. شكرا لحضرتك.`,sig()])}
 function receiptImg(e){const u=U(e.unitId),b=balAfter(e);
- return makeImage({title:'إيصال استلام نقدية',sub:S.settings.building,sections:[{noHead:1,cols:[{t:'',w:.42},{t:'',w:.58}],
-  rows:[['الشقة',uLab(u)],['الاسم',(u&&u.name)||'-'],['المبلغ',fmt(e.amount)],['التاريخ',dstr(e.date)],['ملاحظة',e.note||'-'],b<0?['رصيد للشقة',fmt(-b)]:['الباقي على الشقة',b?fmt(b):'خالص']]}],foot:S.settings.manager?'المستلم: '+S.settings.manager:''})}
-const receiptName=e=>{const u=U(e.unitId);return'ايصال '+(u?uLab(u):'شقة')+(e.date?' '+e.date:'')+'.png'};
+ return makeImage({title:'إيصال استلام'+(e.no?' رقم '+num(e.no):''),sub:S.settings.building,sections:[{noHead:1,cols:[{t:'',w:.42},{t:'',w:.58}],
+  rows:[['الشقة',uLab(u)],['الاسم',(u&&u.name)||'-'],['المبلغ',fmt(e.amount)],...(howTxt(e)?[['طريقة الدفع',howTxt(e)]]:[]),['التاريخ',dstr(e.date)],['ملاحظة',e.note||'-'],b<0?['رصيد للشقة',fmt(-b)]:['الباقي على الشقة',b?fmt(b):'خالص']]}],foot:S.settings.manager?'المستلم: '+S.settings.manager:''})}
+const receiptName=e=>{const u=U(e.unitId);return'ايصال '+(u?uLab(u):'شقة')+(e.no?' '+e.no:'')+(e.date?' '+e.date:'')+'.png'};
 function entryActsHtml(e){if(!e)return'';const a=[];
  if(e.photo)a.push(`<button type="button" class="btn btn--sm" data-act="viewPh" data-id="${esc(e.photo)}">${I('img')}<span>الفاتورة</span></button>`);
  if(e.type==='payment'){const u=U(e.unitId),p=u?normPhone(u.phone):'';
@@ -605,21 +638,23 @@ function openSend(o){P.send={...o,sent:new Set()};go('send')}
 
 function stmtRows(u){const rows=[];let run=u.open||0;if(u.open)rows.push({date:'',desc:'رصيد سابق',plus:u.open>0?u.open:0,minus:u.open<0?-u.open:0,bal:run});
  for(const e of S.entries.filter(e=>e.type==='payment'?e.unitId===u.id:e.alloc&&e.alloc[u.id]).sort(byDate)){
-  if(e.type==='payment'){run-=e.amount;rows.push({id:e.id,date:e.date,desc:'دفعة'+(e.note?'، '+e.note:''),plus:0,minus:e.amount,bal:run})}
-  else{const v=e.alloc[u.id],note=(e.note||'').trim(),desc=e.cat+(note?'، '+note:''),pdfDesc=e.type==='expense'&&isOtherCat(e.cat)&&note?note:desc;
-   run+=v;rows.push({id:e.id,date:e.date,desc,pdfDesc,plus:v,minus:0,bal:run})}}return rows}
+  if(e.type==='payment'){run-=e.amount;rows.push({id:e.id,date:e.date,desc:['دفعة',howTxt(e),e.no?'إيصال '+num(e.no):'',e.note].filter(Boolean).join('، '),plus:0,minus:e.amount,bal:run})}
+  else{const v=e.alloc[u.id],note=(e.note||'').trim(),desc=(isAdj(e)?(v<0?'خصم':'إضافة'):e.cat)+(note?'، '+note:''),pdfDesc=e.type==='expense'&&isOtherCat(e.cat)&&note?note:desc;
+   run+=v;rows.push({id:e.id,date:e.date,desc,pdfDesc,plus:v>0?v:0,minus:v<0?-v:0,cut:v<0,bal:run})}}return rows}
+/* a waiver sits in the same column as payments, so the column says so when there is one */
+const minusHead=rows=>rows.some(r=>r.cut)?'دفع أو خصم':'دفع';
 const balCell=v=>v<0?'ليه '+fmt(-v):fmt(v);
 const IMG_ROWS=28;
 function stmtImg(u){const all=stmtRows(u),b=balances()[u.id]||0,rows=all.slice(-IMG_ROWS),cut=all.slice(0,-IMG_ROWS);
  const before=cut.length?[['',`الرصيد قبل كده (${num(cut.length)} حركة)`,'','',balCell(cut[cut.length-1].bal)]]:[];
  return makeImage({title:'كشف حساب '+uLab(u),sub:[S.settings.building,u.name,dstr(today())].filter(Boolean).join('، '),
-  sections:[{cols:[{t:'التاريخ',w:.16},{t:'البيان',w:.27},{t:'عليه',w:.18,al:'l'},{t:'دفع',w:.18,al:'l'},{t:'الرصيد',w:.21,al:'l'}],
+  sections:[{cols:[{t:'التاريخ',w:.16},{t:'البيان',w:.27},{t:'عليه',w:.18,al:'l'},{t:minusHead(rows),w:.18,al:'l'},{t:'الرصيد',w:.21,al:'l'}],
    rows:before.concat(rows.map(r=>[dshort(r.date),r.desc,r.plus?fmt(r.plus):'',r.minus?fmt(r.minus):'',balCell(r.bal)])),total:['','الرصيد','','',balCell(b)]}]})}
-function stmtPdf(u){const rows=stmtRows(u),v=balances()[u.id]||0,plusT=rows.reduce((s,r)=>s+(r.plus||0),0),minusT=rows.reduce((s,r)=>s+(r.minus||0),0);
+function stmtPdf(u){const rows=stmtRows(u),v=balances()[u.id]||0,plusT=rows.reduce((s,r)=>s+(r.plus||0),0),minusT=rows.reduce((s,r)=>s+(r.minus||0),0),cutT=rows.reduce((s,r)=>s+(r.cut?r.minus:0),0);
  return makePdfDoc({title:'كشف حساب '+uLab(u),sub:[S.settings.building,u.name,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join(' · '),
-  summary:[{l:'الرصيد الحالي',v:unitBalTxt(u,v),dbl:true},{l:'المبلغ الشهري',v:u.closed?'مغلق':u.fee?fmt(u.fee):'مش متحدد'},
-   {l:'إجمالي المطلوب',v:fmt(plusT),col:'#9b1c1c'},{l:'إجمالي المدفوع',v:fmt(minusT),col:'#006863'}],
-  sections:[{head:'حركات الحساب',cols:[{t:'التاريخ',w:.18},{t:'البيان',w:.31},{t:'عليه',w:.16,al:'l',col:'#9b1c1c'},{t:'دفع',w:.16,al:'l',col:'#006863'},{t:'الرصيد',w:.19,al:'l'}],
+  summary:[{l:'الرصيد الحالي',v:unitBalTxt(u,v),sub:v>0?sinceTxt(unpaid()[u.id]):'',dbl:true},{l:'المبلغ الشهري',v:u.closed?'مغلق':u.fee?fmt(u.fee):'مش متحدد'},
+   {l:'إجمالي المطلوب',v:fmt(plusT),col:'#9b1c1c'},{l:'إجمالي المدفوع',v:fmt(minusT-cutT),sub:cutT?'وخصم '+fmt(cutT):'',col:'#006863'}],
+  sections:[{head:'حركات الحساب',cols:[{t:'التاريخ',w:.18},{t:'البيان',w:.31},{t:'عليه',w:.16,al:'l',col:'#9b1c1c'},{t:minusHead(rows),w:.16,al:'l',col:'#006863'},{t:'الرصيد',w:.19,al:'l'}],
    rows:rows.length?rows.map(r=>[dshort(r.date),r.pdfDesc||r.desc,r.plus?fmt(r.plus):'',r.minus?fmt(r.minus):'',balCell(r.bal)]):[['','لسه مفيش حركات','','','']],
    total:['','الإجمالي والرصيد',plusT?fmt(plusT):fmt(0),minusT?fmt(minusT):fmt(0),balCell(v)]}],
   foot:uName(u)+' · '+unitBalTxt(u,v)})}
@@ -653,41 +688,46 @@ function fixedTemplatesFor(m){const start=m+'-01',pm=prevMonth(m),exps=S.entries
   const later=prior.some(e=>!e.fixed&&!e.stop&&e.date>x.last.date&&e.amount===x.last.amount&&key(e)===x.k);
   add(items,x.k,x.m<newest?`آخر مرة ${mstr(x.m)}`:later?'آخر واحد متسجل من غير علامة ثابت':'')}
  return{list,fromFixed:true,prevM:pm}}
-function rep(m){const now=today().slice(0,7),inM=e=>!!e.date&&eMonth(e,now)===m;let startBal=S.settings.openFund||0;
- for(const e of S.entries){if(e.date&&eMonth(e,now)>=m)continue;if(e.type==='payment')startBal+=e.amount;else if(e.type==='expense')startBal-=e.amount}
+/* everything between two months, both included: the month report uses one month, the year summary uses twelve */
+function span(m0,m){const now=today().slice(0,7),inM=e=>{if(!e.date)return false;const x=eMonth(e,now);return x>=m0&&x<=m};let startBal=S.settings.openFund||0;
+ for(const e of S.entries){if(e.date&&eMonth(e,now)>=m0)continue;if(e.type==='payment')startBal+=e.amount;else if(e.type==='expense')startBal-=e.amount}
  const exps=S.entries.filter(e=>e.type==='expense'&&inM(e)).sort(byDate);
- const pays=S.entries.filter(e=>e.type==='payment'&&inM(e)).sort(byDate);
+ const got=S.entries.filter(e=>e.type==='payment'&&inM(e)).sort(byDate),pays=got.filter(e=>!isInc(e)),incs=got.filter(isInc),adjs=S.entries.filter(e=>isAdj(e)&&inM(e)).sort(byDate);
  const movesRaw=S.entries.filter(e=>(e.type==='payment'||e.type==='expense')&&inM(e)).sort(byDate);
  let run=startBal;const moves=movesRaw.map(e=>{const isPay=e.type==='payment',added=isPay?e.amount:0,sub=isPay?0:e.amount;run+=added-sub;
   const note=(e.note||'').trim();
-  const desc=isPay?'تحصيل: '+uName(U(e.unitId))+(note?' ('+note+')':''):'مصروف: '+e.cat+(note?' ('+note+')':'');
+  const tag=[payHow(e)==='cash'?'':howTxt(e),note].filter(Boolean).join('، '),desc=isPay?(isInc(e)?'إيراد: '+e.src:'تحصيل: '+uName(U(e.unitId)))+(tag?' ('+tag+')':''):'مصروف: '+e.cat+(note?' ('+note+')':'');
   const pdfDesc=!isPay&&isOtherCat(e.cat)&&note?'مصروف: '+note:desc;
   return{id:e.id,date:e.date,at:e.at,when:dtShort(e),type:e.type,desc,pdfDesc,added,sub,bal:run}});
- const expT=exps.reduce((s,e)=>s+e.amount,0),payT=pays.reduce((s,e)=>s+e.amount,0),net=payT-expT,endBal=startBal+net,b=balances(m);
- return{m,label:mstr(m),balWhen:m<today().slice(0,7)?'آخر الشهر':'دلوقتي',startBal,exps,pays,moves,expT,payT,net,endBal,
-  units:S.units.map(u=>({u,paid:pays.filter(p=>p.unitId===u.id).reduce((s,p)=>s+p.amount,0),bal:b[u.id]||0})).filter(r=>!r.u.archived||r.paid||goneIn(r.u,m,r.bal))}}
+ const expT=exps.reduce((s,e)=>s+e.amount,0),payT=pays.reduce((s,e)=>s+e.amount,0),incT=incs.reduce((s,e)=>s+e.amount,0),inT=payT+incT,net=inT-expT,endBal=startBal+net,b=balances(m),un=unpaid(m);
+ return{startBal,exps,pays,incs,adjs,moves,expT,payT,incT,inT,net,endBal,
+  units:S.units.map(u=>({u,paid:pays.filter(p=>p.unitId===u.id).reduce((s,p)=>s+p.amount,0),bal:b[u.id]||0,debts:un[u.id]})).filter(r=>!r.u.archived||r.paid||goneIn(r.u,m0,m,r.bal))}}
+const rep=m=>({m,label:mstr(m),balWhen:m<today().slice(0,7)?'آخر الشهر':'دلوقتي',...span(m,m)});
 /* a removed flat stays in the months it was part of: any month it was charged in, and every month up to its removal while it had a balance */
-function goneIn(u,m,bal){let last=u.archivedAt?prevMonth(u.archivedAt.slice(0,7)):'';
- for(const e of S.entries)if(e.date&&(e.unitId===u.id||(e.alloc&&e.alloc[u.id]))){const em=e.date.slice(0,7);if(em===m)return true;if(!u.archivedAt&&em>last)last=em}
- return!!bal&&m<=last}
-const repMsg=d=>lines([S.settings.building,'حساب '+d.label,d.startBal?'رصيد أول الشهر: '+fundTxt(d.startBal):'','المضاف (التحصيل): '+fmt(d.payT),
+function goneIn(u,m0,m,bal){let last=u.archivedAt?prevMonth(u.archivedAt.slice(0,7)):'';
+ for(const e of S.entries)if(e.date&&(e.unitId===u.id||(e.alloc&&e.alloc[u.id]))){const em=e.date.slice(0,7);if(em>=m0&&em<=m)return true;if(!u.archivedAt&&em>last)last=em}
+ return!!bal&&m0<=last}
+const repMsg=d=>lines([S.settings.building,'حساب '+d.label,d.startBal?'رصيد أول الشهر: '+fundTxt(d.startBal):'','المضاف (التحصيل): '+fmt(d.payT),...d.incs.map(e=>'إيراد '+e.src+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),
  'المصروفات: '+fmt(d.expT),...d.exps.map(e=>'- '+dshort(e.date)+' · '+e.cat+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),'المتبقي في الصندوق: '+fundTxt(d.endBal),sig()]);
 const repImg=d=>makeImage({title:'حساب '+d.label,sub:S.settings.building,sections:[
  {head:'المصروفات',cols:[{t:'التاريخ',w:.22},{t:'البند',w:.5},{t:'المبلغ',w:.28,al:'l'}],rows:d.exps.length?d.exps.map(e=>[dshort(e.date),e.cat+(e.note?'، '+e.note:''),fmt(e.amount)]):[['','مفيش','']],total:['','الإجمالي',fmt(d.expT)]},
- {head:'الشقق',cols:[{t:'الشقة',w:.44},{t:'دفع في الشهر',w:.28,al:'l'},{t:'عليه '+d.balWhen,w:.28,al:'l'}],rows:d.units.map(r=>[repUnitName(r),r.paid?fmt(r.paid):'-',repUnitBalTxt(r)])}],
+ ...(d.incs.length?[{head:'إيرادات تانية',cols:[{t:'التاريخ',w:.22},{t:'البيان',w:.5},{t:'المبلغ',w:.28,al:'l'}],rows:d.incs.map(e=>[dshort(e.date),e.src+(e.note?'، '+e.note:''),fmt(e.amount)]),total:['','الإجمالي',fmt(d.incT)]}]:[]),
+ {head:'الشقق',cols:[{t:'الشقة',w:.4},{t:'دفع في الشهر',w:.26,al:'l'},{t:'عليه '+d.balWhen,w:.34,al:'l'}],rows:d.units.map(r=>[repUnitName(r),r.paid?fmt(r.paid):'-',repOwe(r,d.m)])},
+ ...(d.adjs.length?[{head:'تعديلات على الشقق',noHead:1,cols:[{t:'',w:.22},{t:'',w:.5},{t:'',w:.28,al:'l'}],rows:adjRows(d)}]:[])],
  foot:'المتبقي في الصندوق: '+fundTxt(d.endBal)});
 function repPdf(d){
  const rows=d.startBal?[['—','رصيد مُرحّل من قبل الشهر','','',fundTxt(d.startBal)]]:[];
  for(const r of d.moves)rows.push([r.when,r.pdfDesc||r.desc,r.added?'+'+fmt(r.added):'',r.sub?'-'+fmt(r.sub):'',fundTxt(r.bal)]);
  if(!rows.length)rows.push(['','مفيش حركات في الشهر ده','','','']);
  return makePdfDoc({title:'كشف حساب شهر '+d.label,sub:[S.settings.building,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join(' · '),
-  summary:[{l:'رصيد أول الشهر',v:fundTxt(d.startBal)},{l:'المضاف في الشهر (+)',v:fmt(d.payT),sub:num(d.pays.length)+' دفعة',col:'#006863'},
+  summary:[{l:'رصيد أول الشهر',v:fundTxt(d.startBal)},{l:'المضاف في الشهر (+)',v:fmt(d.inT),sub:num(d.pays.length)+' دفعة'+(d.incs.length?'، وإيراد تاني '+fmt(d.incT):''),col:'#006863'},
    {l:'المصروفات (-)',v:fmt(d.expT),sub:num(d.exps.length)+' بند',col:'#9b1c1c'},{l:'المتبقي (الرصيد)',v:fundTxt(d.endBal),dbl:true}],
   sections:[
    {head:'حركات الشهر (الإضافات والمصروفات)',cols:[{t:'التاريخ',w:.21},{t:'البيان',w:.31},{t:'مضاف (+)',w:.16,al:'l',col:'#006863'},{t:'مخصوم (-)',w:.16,al:'l',col:'#9b1c1c'},{t:'المتبقي',w:.16,al:'l'}],
-    rows,total:['','إجمالي الشهر والمتبقي',d.payT?'+'+fmt(d.payT):fmt(0),d.expT?'-'+fmt(d.expT):fmt(0),fundTxt(d.endBal)]},
-   {head:'موقف الشقق في الشهر',pageBreak:true,cols:[{t:'الشقة',w:.44},{t:'دفع في الشهر',w:.28,al:'l'},{t:'المطلوب '+d.balWhen,w:.28,al:'l'}],
-    rows:d.units.length?d.units.map(r=>[repUnitName(r),r.paid?fmt(r.paid):'-',repUnitBalTxt(r)]):[['مفيش شقق','','']]}],
+    rows,total:['','إجمالي الشهر والمتبقي',d.inT?'+'+fmt(d.inT):fmt(0),d.expT?'-'+fmt(d.expT):fmt(0),fundTxt(d.endBal)]},
+   {head:'موقف الشقق في الشهر',pageBreak:true,cols:[{t:'الشقة',w:.42},{t:'دفع في الشهر',w:.24,al:'l'},{t:'المطلوب '+d.balWhen,w:.34,al:'l'}],
+    rows:d.units.length?d.units.map(r=>[repUnitName(r),r.paid?fmt(r.paid):'-',repOwe(r,d.m)]):[['مفيش شقق','','']]},
+   ...(d.adjs.length?[{head:'تعديلات على الشقق',cols:[{t:'التاريخ',w:.2},{t:'البيان',w:.56},{t:'المبلغ',w:.24,al:'l'}],rows:adjRows(d)}]:[])],
   foot:'المتبقي: '+fundTxt(d.endBal)})}
 async function exportMonthPdf(m,btn){if(btn)btn.disabled=true;announce('جاري تجهيز ملف PDF');
  try{const d=rep(m),blob=await repPdf(d);await saveFile('emarti-'+m+'.pdf',blob,repMsg(d))}catch(e){warn('مقدرتش أعمل ملف PDF')}finally{if(btn)btn.disabled=false}}
@@ -708,6 +748,7 @@ const ACT={
  newU:()=>{F=null;go('unitEdit',{uid:''})},
  sent:b=>{P.send.sent.add(b.dataset.u);setTimeout(()=>paint(),400)},
  pickAmt:b=>{const id=F.errAt,v=fmtIn(+b.dataset.v);if(id==='amt'){F.amt=v;F.auto=false}else if(id==='of')setD().of=v;else if(id.startsWith('cu-'))F.custom[id.slice(3)]=v;else F[id]=v;F.err='';F.pick=null;haptic('tap');paint(id);announce(fmt(+b.dataset.v))},
+ how:b=>{F.how=b.dataset.v;F.howSet=true;haptic('tap');paint(b.id)},
  cat:b=>{F.cat=b.dataset.v;haptic('tap');paint(b.id)},
  /* the amount box means the whole amount for "fund" and "equal", and each flat's share for "fixed": carry the meaning over, or ask */
  mode:async b=>{const to=b.dataset.v,id=b.id,a=toP(F.amt),n=formUnits().filter(u=>F.sel.has(u.id)).length;let note='';
@@ -716,7 +757,7 @@ const ACT={
   else{if(a>0&&F.per&&(to==='equal'||to==='fund'))F.amt=fmtIn(a*Math.max(n,1));F.mode=to;if(to!=='custom')F.per=to==='fixed'}
   haptic('tap');paint(note?'m-equal':id);if(note)toast(note)},
  selAll:()=>{const os=formUnits().filter(u=>!u.closed||(F.orig&&F.orig.alloc[u.id])),all=os.length>0&&os.every(u=>F.sel.has(u.id));F.sel=new Set(all?[]:os.map(u=>u.id));haptic('tap');paint('selAll')},
- pickU:b=>{const id=b.dataset.u,bal=balances()[id]||0,u=U(id),fe=unitFee(u);if(F.unit!==id&&(!F.amt||F.auto)){F.amt=bal>0?fmtIn(bal):fe>0?fmtIn(fe):'';F.auto=true}F.unit=id;haptic('tap');paint(b.id);announce(uName(u)+'، '+unitBalTxt(u,bal))},
+ pickU:b=>{const id=b.dataset.u,bal=balances()[id]||0,u=U(id),fe=unitFee(u);if(F.unit!==id&&(!F.amt||F.auto)){F.amt=bal>0?fmtIn(bal):fe>0?fmtIn(fe):'';F.auto=true}if(!F.editId&&!F.howSet)F.how=lastHow(id);F.unit=id;haptic('tap');paint(b.id);announce(uName(u)+'، '+unitBalTxt(u,bal))},
  uClosed:b=>{F.closed=b.dataset.v==='1';haptic('tap');paint(b.id);announce(F.closed?'مغلق، مش هيتحسب عليها مبلغ شهري':'مفتوحة')},
  billMonth:async()=>{if(saving)return;const m=today().slice(0,7),us=toBill(m);
   if(!us.length){warn(openU().some(u=>u.fee>0)?'حساب الشهر ده متضاف قبل كده':'مفيش شقق متحدد لها مبلغ شهري. ادخل على بيانات كل شقة واكتب المبلغ');return}
@@ -728,10 +769,10 @@ const ACT={
  qPay:async b=>{const id=b.dataset.u,a=+b.dataset.a;if(saving||performance.now()-(P.qAt||0)<500)return;
   const row=collectRows().todo.find(x=>x.u.id===id);if(!row||row.due!==a){paint();return}
   P.qAt=performance.now();P.held=P.held||new Set();P.held.add(id);b.disabled=true;
-  const e={id:uid(),type:'payment',unitId:id,amount:a,date:today(),note:'',at:Date.now()};
-  if(!await commit(()=>{S.entries.push(e)})){P.held.delete(id);paint();return}
+  const e={id:uid(),type:'payment',unitId:id,amount:a,date:today(),note:'',how:lastHow(id),at:Date.now()};
+  if(!await commit(()=>{delete e.no;giveNo(e);S.entries.push(e)})){P.held.delete(id);paint();return}
   haptic('ok');paint();
-  toast(`اتسجل ${fmt(a)} من ${uName(U(id))}. المتبقي في الصندوق ${fundTxt(fund())}`,async()=>{if(await commit(()=>{S.entries=S.entries.filter(x=>x.id!==e.id)})){P.held.delete(id);paint();announce('اتلغت الدفعة')}});autoReceipt(e)},
+  toast(`اتسجل ${fmt(a)} ${howTxt(e)} من ${uName(U(id))}. المتبقي في الصندوق ${fundTxt(fund())}`,async()=>{if(await commit(()=>{S.entries=S.entries.filter(x=>x.id!==e.id)})){P.held.delete(id);paint();announce('اتلغت الدفعة')}});autoReceipt(e)},
  tpl:b=>{F.text=TPL[+b.dataset.i].m.replace('{cur}',ccy());paint('msg');announce('اكتب مكان النقط. '+F.text)},
  more:()=>{const y=window.scrollY;F.n=(F.n||HIST)+HIST*2;paint();window.scrollTo(0,y)},
  retry:()=>location.reload(),
@@ -813,7 +854,8 @@ const TPL=[{t:'اجتماع السكان',m:'السلام عليكم، فيه ا
  {t:'تحصيل الشهر',m:'السلام عليكم، برجاء دفع حساب شهر ... وقيمته ... {cur}. شكرا لحضرتك.'},
  {t:'قطع المياه',m:'تنبيه: المياه هتتقطع يوم ... من الساعة ... لحد ... للصيانة.'},
  {t:'الأسانسير واقف',m:'تنبيه: الأسانسير واقف للصيانة يوم ... . نعتذر عن الإزعاج.'}];
-const eTitle=e=>e.type==='payment'?'دفعة من '+uName(U(e.unitId)):(e.type==='charge'?'':'مصروف: ')+e.cat;
+const eTitle=e=>isInc(e)?'إيراد: '+(e.src||''):e.type==='payment'?'دفعة من '+uName(U(e.unitId)):isAdj(e)?adjName(e)+uLab(U(Object.keys(e.alloc||{})[0])):isJob(e)?'تجميع: '+e.cat:(e.type==='charge'?'':'مصروف: ')+e.cat;
+const adjName=e=>e.amount<0?'خصم من ':'إضافة على ';
 const choice=(id,act,v,label,on,extra='')=>`<button type="button" id="${id}" class="choice" data-act="${act}" data-v="${esc(v)}" ${extra} aria-pressed="${on}">${I('check')}<span>${esc(label)}</span></button>`;
 const linkRow=(to,ic,label,sub='')=>`<li><button type="button" class="lrow" data-act="go" data-to="${to}"><span class="lead">${I(ic)}<span class="who"><span class="nm">${esc(label)}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span></span>${I('chev')}</button></li>`;
 // Apartment search: one box per screen filters every li[data-q] on it. Arabic letter variants and Arabic digits match their plain forms.
@@ -827,10 +869,12 @@ const findAttr=u=>{const k=uKey(u);return ` data-q="${esc(k)}"${fHit(k,findQ)||(
 const findBox=n=>n<FIND_MIN?'':`<label class="fld"><span class="lbl">دوّر بالاسم أو رقم الموبايل</span><input id="find" type="search" autocomplete="off" enterkeyhint="search" value="${esc(findQ)}"></label>`;
 const findNone=us=>`<p id="findNone" class="hint" role="status"${us.some(u=>fHit(uKey(u),findQ))?' hidden':''}>مفيش شقة بالاسم أو الرقم ده</p>`;
 function applyFind(){let n=0;for(const li of app.querySelectorAll('li[data-q]')){const hit=fHit(li.dataset.q,findQ);/* the chosen flat always stays in view */li.hidden=!hit&&!li.querySelector('[aria-pressed=true]');if(hit)n++}const none=document.getElementById('findNone');if(none)none.hidden=n>0}
-const flatRows=(flt='all')=>{const b=balances(),all=flt==='gone'?S.units.filter(u=>u.archived):act();
+const flatRows=(flt='all')=>{const b=balances(),un=unpaid(),all=flt==='gone'?S.units.filter(u=>u.archived):act();
  const us=all.filter(u=>flt==='owed'?(b[u.id]||0)>0:flt==='paid'?!u.closed&&(b[u.id]||0)<=0:flt==='closed'?!!u.closed:true);
+ /* the oldest debt comes first */
+ if(flt==='owed')us.sort((a,c)=>{const x=un[a.id][0].from,y=un[c.id][0].from;return x<y?-1:x>y?1:0});
  if(!us.length)return'<p class="hint" style="padding:var(--space-md) 0">مفيش شقق في التصنيف ده</p>';
- return `${findBox(all.length)}<ul class="ledger">${us.map(u=>{const sub=[u.name,!u.closed&&u.fee>0?fmt(u.fee)+' / شهر':''].filter(Boolean).join(' · ');return `<li${findAttr(u)}><button type="button" class="lrow" data-act="stmt" data-u="${esc(u.id)}"><span class="who"><span class="nm">${esc(uLab(u))}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`}).join('')}</ul>${findNone(us)}`};
+ return `${findBox(all.length)}<ul class="ledger">${us.map(u=>{const late=(b[u.id]||0)>0?lateTxt(un[u.id]):'',sub=[u.name,late||(!u.closed&&u.fee>0?fmt(u.fee)+' / شهر':'')].filter(Boolean).join(' · ');return `<li${findAttr(u)}><button type="button" class="lrow" data-act="stmt" data-u="${esc(u.id)}"><span class="who"><span class="nm">${esc(uLab(u))}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`}).join('')}</ul>${findNone(us)}`};
 
 SCR.home={title:()=>S.settings.building||'عمارتي',
  extra:()=>`<button type="button" class="btn btn--bare" data-act="go" data-to="settings" aria-label="الإعدادات">${I('gear')}</button>`,
@@ -857,6 +901,7 @@ SCR.home={title:()=>S.settings.building||'عمارتي',
      <span class="sheet-cap">شهر ${esc(curM.label)}</span>
      <div class="mstat"><span>رصيد أول الشهر</span><strong>${esc(fundTxt(curM.startBal))}</strong></div>
      <div class="mstat"><span>المتحصل في الشهر</span><strong>${esc(fmt(curM.payT))}</strong></div>
+     ${curM.incT?`<div class="mstat"><span>إيرادات تانية</span><strong>${esc(fmt(curM.incT))}</strong></div>`:''}
      <div class="mstat"><span>المصروفات في الشهر</span><strong>${esc(fmt(curM.expT))}</strong></div>
      <div class="mstat"><span>صافي الشهر</span><strong>${esc(netTxt)}</strong></div>
      <div class="sheet-foot"><span>${late?'شقق عليها فلوس: '+num(late)+' من '+num(allUs.length):'كل الشقق خالصة'}</span>${closedCnt?`<span class="tag tag--muted">مغلق: ${num(closedCnt)}</span>`:''}</div>
@@ -869,7 +914,7 @@ SCR.home={title:()=>S.settings.building||'عمارتي',
    ${flatRows(homeF)}</section></div>`},
  say(){if(loadFail)return'مقدرتش أقرا الحسابات. اضغط جرّب تاني';if(!S.units.length)return'اكتب اسم العمارة، واسمك، وعدد الشقق، وبعدين اضغط ابدأ';
   const b=balances(),curM=rep(today().slice(0,7)),closedCnt=act().filter(u=>u.closed).length;let owed=0,late=0;for(const u of act())if(b[u.id]>0){owed+=b[u.id];late++}
-  return `المتبقي في الصندوق ${fundTxt(fund())}. رصيد أول الشهر ${fundTxt(curM.startBal)}. في شهر ${curM.label} اتحصل ${fmt(curM.payT)} واتصرف ${fmt(curM.expT)}. المطلوب من السكان ${fmt(owed)}. شقق عليها فلوس ${num(late)} من ${num(act().length)}.${closedCnt?' شقق مغلقة '+num(closedCnt)+'.':''}`},
+  return `المتبقي في الصندوق ${fundTxt(fund())}. رصيد أول الشهر ${fundTxt(curM.startBal)}. في شهر ${curM.label} اتحصل ${fmt(curM.payT)}${curM.incT?' وإيرادات تانية '+fmt(curM.incT):''} واتصرف ${fmt(curM.expT)}. المطلوب من السكان ${fmt(owed)}. شقق عليها فلوس ${num(late)} من ${num(act().length)}.${closedCnt?' شقق مغلقة '+num(closedCnt)+'.':''}`},
  input(e){const t=e.target;if(F&&F.kind==='setup'&&t.id in F)F[t.id]=t.value},
  async submit(){const n=/^\s*\d+\s*$/.test(nd(F.cnt))?parseInt(nd(F.cnt),10):0;if(!(n>0&&n<=200))return fail('اكتب عدد الشقق بالأرقام، من ١ لـ ٢٠٠','cnt');
   const f=F,us=Array.from({length:n},(_,i)=>({id:uid()+(i+1),label:'شقة '+num(i+1),name:'',phone:'',closed:false,fee:0,open:0}));
@@ -974,14 +1019,16 @@ function readMNote(note,date){if(!note.startsWith(M_NOTE))return null;const t=nd
  for(let i=0;i<24;i++)m=addMonth(m,1);for(let i=0;i<60;i++,m=addMonth(m,-1)){const s=nd(mstr(m));if(t===s)return{m,note:''};if(t.startsWith(s+', '))return{m,note:note.slice(M_NOTE.length+mstr(m).length+2)}}
  return null}
 const addMonth=(m,n)=>{const[y,mo]=m.split('-').map(Number),d=new Date(y,mo-1+n,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const howHtml=()=>`<fieldset><legend>طريقة الدفع</legend><div class="choices">${HOWS.map(h=>choice('how-'+h[0],'how',h[0],h[1],F.how===h[0])).join('')}</div></fieldset>`;
 SCR.payment={title:()=>(F&&F.editId)?'تعديل دفعة':'دفعة من ساكن',
  init(){if(F&&F.kind==='pay')return;
   const e=P.eid?S.entries.find(x=>x.id===P.eid&&x.type==='payment'):null;P.eid=null;
-  if(e){const k=readMNote(e.note||'',e.date);F={kind:'pay',editId:e.id,unit:e.unitId,amt:fmtIn(e.amount),auto:false,date:e.date||today(),wasDate:e.date,note:k?k.note:e.note||'',monthly:!!k,mm:k?k.m:'',err:''};return}
-  F={kind:'pay',editId:null,unit:P.unit||null,amt:'',auto:true,date:today(),note:'',monthly:false,mm:'',err:''};if(F.unit){const u=U(F.unit),b=balances()[F.unit]||0,fe=unitFee(u);F.amt=b>0?fmtIn(b):fe>0?fmtIn(fe):''}},
+  if(e){const k=readMNote(e.note||'',e.date);F={kind:'pay',editId:e.id,unit:e.unitId,amt:fmtIn(e.amount),auto:false,how:e.how||'',date:e.date||today(),wasDate:e.date,note:k?k.note:e.note||'',monthly:!!k,mm:k?k.m:'',err:''};return}
+  F={kind:'pay',editId:null,unit:P.unit||null,amt:'',auto:true,how:P.unit?lastHow(P.unit):'cash',date:today(),note:'',monthly:false,mm:'',err:''};if(F.unit){const u=U(F.unit),b=balances()[F.unit]||0,fe=unitFee(u);F.amt=b>0?fmtIn(b):fe>0?fmtIn(fe):''}},
  html(){const b=balances(),payUs=S.units.filter(u=>(!u.archived&&(!u.closed||(b[u.id]||0)>0))||u.id===F.unit);return `<form id="px" class="form" novalidate>${errHtml()}
   <fieldset><legend>مين اللي دفع</legend>${findBox(act().length)}<ul class="ledger">${payUs.map(u=>`<li${findAttr(u)}><button type="button" id="pu-${esc(u.id)}" class="lrow" data-act="pickU" data-u="${esc(u.id)}" aria-pressed="${F.unit===u.id}"><span class="who"><span class="nm">${esc(uLab(u))}</span>${u.name?`<span class="sub">${esc(u.name)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`).join('')||'<li class="srow">كل الشقق مغلقة</li>'}</ul>${payUs.length?findNone(payUs):''}</fieldset>
   <label class="fld"><span class="lbl">المبلغ اللي اتدفع (${esc(ccy())})</span><input id="amt" inputmode="decimal" autocomplete="off" value="${esc(F.amt)}"></label>
+  ${howHtml()}
   <label class="chk-row"><input id="monthly" type="checkbox" ${F.monthly?'checked':''}><span>مصاريف الصيانة الشهرية</span></label>
   ${F.monthly?`<label class="fld"><span class="lbl">عن شهر</span><input id="mm" type="month" value="${esc(F.mm||payMonth())}"></label>`:''}
   <label class="fld"><span class="lbl">ملاحظة، لو حابب</span><input id="note" value="${esc(F.note)}"></label>
@@ -997,10 +1044,10 @@ SCR.payment={title:()=>(F&&F.editId)?'تعديل دفعة':'دفعة من ساك
  async submit(){F.err='';F.pick=null;const f=F,b=balances(),payUs=S.units.filter(u=>(!u.archived&&(!u.closed||(b[u.id]||0)>0))||u.id===F.unit);if(!F.unit)return fail('اختار الشقة اللي دفعت',payUs[0]?'pu-'+payUs[0].id:null);const a=toP(F.amt);if(!(a>0))return failAmt(F.amt,'amt','اكتب المبلغ بالأرقام');
   const mm=F.mm||payMonth();if(F.monthly&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(mm))return fail('اختار الشهر اللي اتدفع عنه','mm');
   const date=await askDate(F.date,F.wasDate);if(!date||F!==f)return;
-  const note=[f.monthly?mNote(mm):'',f.note.trim()].filter(Boolean).join('، '),body={unitId:f.unit,amount:a,date,note};
+  const note=[f.monthly?mNote(mm):'',f.note.trim()].filter(Boolean).join('، '),body={unitId:f.unit,amount:a,date,note,...(f.how?{how:f.how}:{})};
   if(f.editId){const ok=await commit(()=>{const o=S.entries.find(x=>x.id===f.editId);if(!o)return false;Object.assign(o,body)});
    if(ok===false)return;F=null;haptic('ok');if(ok)toast('اتعدلت الدفعة');else warn('الدفعة دي اتمسحت قبل كده');back();return}
-  const e={id:uid(),type:'payment',...body,at:Date.now()};if(!await commit(()=>{S.entries.push(e)}))return;F=null;
+  const e={id:uid(),type:'payment',...body,at:Date.now()};if(!await commit(()=>{delete e.no;giveNo(e);S.entries.push(e)}))return;F=null;
   const bal=balances()[e.unitId]||0;autoReceipt(e);
   done(`اتحفظت دفعة ${fmt(a)} من ${uName(U(e.unitId))}. ${bal>0?'الباقي عليه '+fmt(bal):bal<0?'حسابه خالص وليه رصيد '+fmt(-bal):'حسابه بقى خالص'}. المتبقي في الصندوق: ${fundTxt(fund())}`,()=>{const u=U(e.unitId),p=u?normPhone(u.phone):'';return[
    p?{icon:'chat',pri:1,label:'ابعت إيصال للساكن على واتساب',href:wa(p,receiptMsg(e))}:{icon:'phone',label:u&&u.phone?'رقم الساكن مش مظبوط، عدّله':'مفيش رقم للساكن، أضف رقم',fn:()=>{F=null;go('unitEdit',{uid:e.unitId})}},
@@ -1047,8 +1094,8 @@ SCR.unitEdit={needs:'uid',title:()=>P.uid?'بيانات '+uLab(U(P.uid)):'شقة
   if(ok===false)return;F=null;haptic('ok');if(ok)toast('اتحفظت بيانات '+dig(label));else warn('الشقة دي اتمسحت قبل كده');back()}};
 
 SCR.stmt={needs:'unit',title:()=>'حساب '+(U(P.unit)?uLab(U(P.unit)):''),
- html(){const u=U(P.unit);if(!u)return'<p>الشقة دي مش موجودة</p>';const v=balances()[u.id]||0,p=normPhone(u.phone),rows=stmtRows(u);
-  return `<section class="sheet" style="margin-bottom:var(--space-lg)"><div class="bal-head"><div><p class="nm">${esc(u.name||uLab(u))}</p><p class="big"><span class="dbl">${figHtml(Math.abs(v))}</span></p></div><span class="amt">${u.closed?`<span class="tag tag--muted">مغلق</span>${v>0?'<span class="tag tag--out">عليه</span>':v<0?'<span class="tag tag--in">ليه رصيد</span>':''}`:v>0?'<span class="tag tag--out">عليه</span>':v<0?'<span class="tag tag--in">ليه رصيد</span>':'<span class="tag tag--in">خالص</span>'}</span></div></section>
+ html(){const u=U(P.unit);if(!u)return'<p>الشقة دي مش موجودة</p>';const v=balances()[u.id]||0,p=normPhone(u.phone),rows=stmtRows(u),since=sinceTxt(unpaid()[u.id]);
+  return `<section class="sheet" style="margin-bottom:var(--space-lg)"><div class="bal-head"><div><p class="nm">${esc(u.name||uLab(u))}</p><p class="big"><span class="dbl">${figHtml(Math.abs(v))}</span></p>${v>0&&since?`<p class="sub" style="margin-top:var(--space-xs)">${esc(since)}</p>`:''}</div><span class="amt">${u.closed?`<span class="tag tag--muted">مغلق</span>${v>0?'<span class="tag tag--out">عليه</span>':v<0?'<span class="tag tag--in">ليه رصيد</span>':''}`:v>0?'<span class="tag tag--out">عليه</span>':v<0?'<span class="tag tag--in">ليه رصيد</span>':'<span class="tag tag--in">خالص</span>'}</span></div></section>
   ${u.archived?`<div class="banner"><span>الشقة دي متشالة من القوايم${v>0?'، ومبلغها مش محسوب في المطلوب من السكان':''}</span><button type="button" class="btn btn--sm" data-act="unarch" data-u="${esc(u.id)}">${I('repeat')}<span>رجّع الشقة</span></button></div>`:''}
   <div class="acts"><button type="button" class="btn btn--primary" data-act="go" data-to="payment" data-u="${esc(u.id)}">${I('pay')}<span>سجّل دفعة</span></button>
   ${p&&v>0?`<a class="btn" href="${esc(wa(p,remindMsg(u,v)))}" target="_blank" rel="noopener">${I('chat')}<span>تذكير واتساب</span></a>`:''}
@@ -1057,10 +1104,10 @@ SCR.stmt={needs:'unit',title:()=>'حساب '+(U(P.unit)?uLab(U(P.unit)):''),
   <button type="button" class="btn" data-act="editU" data-u="${esc(u.id)}">${I('user')}<span>بيانات الساكن</span></button></div>
   <p class="hint" style="margin-top:var(--space-sm)">المبلغ الشهري: ${u.closed?'مغلق (لا يدفع)':u.fee?esc(fmt(u.fee)):'مش متحدد'}</p>
   ${p?`<p class="hint" style="margin-top:var(--space-2xs)">الموبايل: <a href="tel:+${p}" dir="ltr">${esc(u.phone)}</a></p>`:`<p class="hint" style="margin-top:var(--space-2xs)">${u.phone?'رقم الموبايل مش مظبوط: '+esc(u.phone):'مفيش رقم موبايل للساكن'}</p>`}
-  <h2 class="sec">الحركات</h2>${rows.length?`<div class="scroll"><table class="tbl tbl--cards"><thead><tr><th>التاريخ</th><th>البيان</th><th class="num">عليه</th><th class="num">دفع</th><th class="num">الرصيد</th><th>إجراءات</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr><td data-l="التاريخ">${esc(dshort(r.date))}</td><td data-l="البيان">${esc(r.desc)}</td><td class="num" data-l="عليه">${r.plus?esc(fmt(r.plus)):''}</td><td class="num" data-l="دفع">${r.minus?esc(fmt(r.minus)):''}</td><td class="num" data-l="الرصيد">${esc(balCell(r.bal))}</td><td class="td-acts">${r.id?`<div class="tbl-acts">${entryActsHtml(S.entries.find(x=>x.id===r.id))}</div>`:''}</td></tr>`).join('')}</tbody>
+  <h2 class="sec">الحركات</h2>${rows.length?`<div class="scroll"><table class="tbl tbl--cards"><thead><tr><th>التاريخ</th><th>البيان</th><th class="num">عليه</th><th class="num">${minusHead(rows)}</th><th class="num">الرصيد</th><th>إجراءات</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td data-l="التاريخ">${esc(dshort(r.date))}</td><td data-l="البيان">${esc(r.desc)}</td><td class="num" data-l="عليه">${r.plus?esc(fmt(r.plus)):''}</td><td class="num" data-l="${r.cut?'خصم':'دفع'}">${r.minus?esc(fmt(r.minus)):''}</td><td class="num" data-l="الرصيد">${esc(balCell(r.bal))}</td><td class="td-acts">${r.id?`<div class="tbl-acts">${entryActsHtml(S.entries.find(x=>x.id===r.id))}</div>`:''}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td></td><td></td><td></td><td></td><td class="num" data-l="الرصيد">${esc(balCell(v))}</td><td></td></tr></tfoot></table></div>`:'<p>لسه مفيش حركات</p>'}`},
- say(){const u=U(P.unit);if(!u)return'';const rows=stmtRows(u).slice(-5);return uName(u)+'. '+unitBalTxt(u,balances()[u.id]||0)+'. آخر الحركات: '+rows.map(r=>dstr(r.date)+' '+r.desc+' '+(r.plus?'عليه '+fmt(r.plus):'دفع '+fmt(r.minus))).join('. ')}};
+ say(){const u=U(P.unit);if(!u)return'';const rows=stmtRows(u).slice(-5);return uName(u)+'. '+unitBalTxt(u,balances()[u.id]||0)+(sinceTxt(unpaid()[u.id])?' '+sinceTxt(unpaid()[u.id]):'')+'. آخر الحركات: '+rows.map(r=>dstr(r.date)+' '+r.desc+' '+(r.plus?'عليه '+fmt(r.plus):(r.cut?'':'دفع ')+fmt(r.minus))).join('. ')}};
 
 SCR.collect={title:()=>'تحصيل سريع',
  html(){const f=fund(),{todo,done,noFee}=collectRows(),held=P.held||new Set(),byU=new Map(todo.map(x=>[x.u.id,x])),total=todo.length+done.length;
@@ -1153,11 +1200,12 @@ SCR.report={title:()=>'حساب الشهر',init(){if(!F||F.kind!=='rep'){F={kin
   <section class="sheet" style="margin-bottom:var(--space-md)"><dl class="totals">
    <div><dt>${d.endBal<0?'الصندوق ناقص':F.m>=curM?'المتبقي في الصندوق':'المتبقي آخر الشهر'}</dt><dd><span class="dbl">${figHtml(Math.abs(d.endBal))}</span></dd></div>
    <div><dt>اتحصل في ${esc(d.label)}</dt><dd>+${figHtml(d.payT)}</dd></div>
+   ${d.incT?`<div><dt>إيرادات تانية</dt><dd>+${figHtml(d.incT)}</dd></div>`:''}
    <div><dt>مصروفات ${esc(d.label)}</dt><dd>-${figHtml(d.expT)}</dd></div></dl>
    <div class="sheet-sub"><div class="mstat"><span>رصيد أول الشهر</span><strong>${esc(fundTxt(d.startBal))}</strong></div><div class="mstat"><span>صافي الشهر</span><strong>${esc(netTxt)}</strong></div></div></section>
   <div class="acts"><button type="button" class="btn btn--primary" data-act="repPdf" data-m="${esc(F.m)}">${I('doc')}<span>${SHARE?'ابعت تقرير الشهر PDF على واتساب':'احفظ تقرير الشهر PDF'}</span></button><button type="button" class="btn" data-act="repImg">${I(SHARE?'img':'save')}<span>${SHARE?'ابعت الحساب صورة':'احفظ الحساب صورة'}</span></button><a class="btn" href="${esc(wa('',repMsg(d)))}" target="_blank" rel="noopener">${I('chat')}<span>ابعت ملخص رسالة</span></a></div></div>
-  <h2 class="sec">حركات الشهر (الإضافات والمصروفات)</h2>${moveRows.length?`<div class="scroll"><table class="tbl tbl--cards"><thead><tr><th>التاريخ</th><th>البيان</th><th class="num">مضاف</th><th class="num">مخصوم</th><th class="num">المتبقي</th><th>إجراءات</th></tr></thead><tbody>${moveRows.map(r=>`<tr><td data-l="التاريخ">${esc(r.when)}</td><td data-l="البيان">${esc(r.desc)}</td><td class="num" data-l="مضاف">${r.added?'+'+esc(fmt(r.added)):''}</td><td class="num" data-l="مخصوم">${r.sub?'-'+esc(fmt(r.sub)):''}</td><td class="num" data-l="المتبقي">${esc(fundTxt(r.bal))}</td><td class="td-acts">${r.id?`<div class="tbl-acts">${entryActsHtml(S.entries.find(x=>x.id===r.id))}</div>`:''}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td>الإجمالي والمتبقي</td><td class="num" data-l="مضاف">${d.payT?'+'+esc(fmt(d.payT)):esc(fmt(0))}</td><td class="num" data-l="مخصوم">${d.expT?'-'+esc(fmt(d.expT)):esc(fmt(0))}</td><td class="num" data-l="المتبقي">${esc(fundTxt(d.endBal))}</td><td></td></tr></tfoot></table></div>`:'<p>مفيش حركات في الشهر ده</p>'}  <h2 class="sec">الشقق</h2><div class="scroll"><table class="tbl"><thead><tr><th>الشقة</th><th class="num">دفع في الشهر</th><th class="num">عليه ${esc(d.balWhen)}</th></tr></thead><tbody>${d.units.map(r=>`<tr><td>${esc(repUnitName(r))}</td><td class="num">${r.paid?esc(fmt(r.paid)):'-'}</td><td class="num">${esc(repUnitBalTxt(r))}</td></tr>`).join('')}</tbody></table></div>`},
- say(){const d=rep(F.m);return `حساب ${d.label}. اتحصل ${fmt(d.payT)}. المصروفات ${fmt(d.expT)}. المتبقي في الصندوق ${fundTxt(d.endBal)}.`},
+  <h2 class="sec">حركات الشهر (الإضافات والمصروفات)</h2>${moveRows.length?`<div class="scroll"><table class="tbl tbl--cards"><thead><tr><th>التاريخ</th><th>البيان</th><th class="num">مضاف</th><th class="num">مخصوم</th><th class="num">المتبقي</th><th>إجراءات</th></tr></thead><tbody>${moveRows.map(r=>`<tr><td data-l="التاريخ">${esc(r.when)}</td><td data-l="البيان">${esc(r.desc)}</td><td class="num" data-l="مضاف">${r.added?'+'+esc(fmt(r.added)):''}</td><td class="num" data-l="مخصوم">${r.sub?'-'+esc(fmt(r.sub)):''}</td><td class="num" data-l="المتبقي">${esc(fundTxt(r.bal))}</td><td class="td-acts">${r.id?`<div class="tbl-acts">${entryActsHtml(S.entries.find(x=>x.id===r.id))}</div>`:''}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td>الإجمالي والمتبقي</td><td class="num" data-l="مضاف">${d.inT?'+'+esc(fmt(d.inT)):esc(fmt(0))}</td><td class="num" data-l="مخصوم">${d.expT?'-'+esc(fmt(d.expT)):esc(fmt(0))}</td><td class="num" data-l="المتبقي">${esc(fundTxt(d.endBal))}</td><td></td></tr></tfoot></table></div>`:'<p>مفيش حركات في الشهر ده</p>'}  <h2 class="sec">الشقق</h2><div class="scroll"><table class="tbl"><thead><tr><th>الشقة</th><th class="num">دفع في الشهر</th><th class="num">عليه ${esc(d.balWhen)}</th></tr></thead><tbody>${d.units.map(r=>`<tr><td>${esc(repUnitName(r))}</td><td class="num">${r.paid?esc(fmt(r.paid)):'-'}</td><td class="num">${esc(repUnitBalTxt(r))}${r.bal>0&&lateTxt(r.debts,d.m)?`<span class="sub" style="display:block">${esc(lateTxt(r.debts,d.m))}</span>`:''}</td></tr>`).join('')}</tbody></table></div>${d.adjs.length?`<h2 class="sec">تعديلات على الشقق</h2><ul class="ledger">${d.adjs.map(e=>`<li><div class="srow"><span class="who"><span class="nm">${esc(eTitle(e))}${e.note?'، '+esc(e.note):''}</span><span class="sub">${esc(dtShort(e))}</span></span><span class="fig-sm">${esc(fmt(Math.abs(e.amount)))}</span></div><div class="row-acts">${entryActsHtml(e)}</div></li>`).join('')}</ul>`:''}`},
+ say(){const d=rep(F.m);return `حساب ${d.label}. اتحصل ${fmt(d.payT)}.${d.incT?' إيرادات تانية '+fmt(d.incT)+'.':''} المصروفات ${fmt(d.expT)}. المتبقي في الصندوق ${fundTxt(d.endBal)}.`},
  change(e){if(e.target.id==='mon'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(e.target.value)){F.m=e.target.value;paint('mon')}}};
 
 const HIST=50; // newest first, older ones on request: thousands of rows at once are slow on a tablet
@@ -1274,7 +1322,7 @@ function cleanBackup(d){const st=d&&d.state;if(!st||!Array.isArray(st.units)||!A
  const okId=s=>/^[\w.-]{1,80}$/.test(s)&&!/^(__proto__|constructor|prototype)$/.test(s),map=new Map();let n=0;
  const fix=(kind,v)=>{const s=str(v),k=kind+s;if(okId(s))return s;if(!map.has(k))map.set(k,uid()+'x'+n++);return map.get(k)};
  let bad=0;const seenU=new Set(),seenE=new Set();
- const units=st.units.filter(u=>obj(u)||(bad++,false)).map(u=>{let id=fix('u',u.id);if(seenU.has(id))id=uid()+'x'+n++;seenU.add(id);
+ const units=st.units.filter(u=>obj(u)||(bad++,false)).map(u=>{let id=fix('u',u.id);if(seenU.has(id)||id===OTHER)id=uid()+'x'+n++;seenU.add(id);
   const o={...u,id,label:str(u.label)||'شقة',name:str(u.name),phone:str(u.phone),closed:!!u.closed,fee:int(u.fee)||0,open:int(u.open)||0};if(u.archivedAt&&!goodDate(u.archivedAt))delete o.archivedAt;return o});
  const day0=typeof d.at==='string'&&goodDate(d.at.slice(0,10))?d.at.slice(0,10):today(),entries=[];
  for(const e of st.entries){const amount=obj(e)?int(e.amount):NaN;if(isNaN(amount)||!['payment','expense','charge'].includes(e.type)){bad++;continue}
@@ -1282,6 +1330,8 @@ function cleanBackup(d){const st=d&&d.state;if(!st||!Array.isArray(st.units)||!A
   if(!/^\d{4}-\d\d-\d\d$/.test(e.date))o.date=Number.isFinite(e.at)?localDay(e.at):day0;if('at' in e&&!Number.isFinite(e.at))delete o.at;
   if('note' in e)o.note=str(e.note);if('cat' in e||e.type!=='payment')o.cat=str(e.cat)||'أخرى';if('month' in e&&!/^\d{4}-\d\d$/.test(e.month))delete o.month;
   if('mode' in e&&!['fund','equal','fixed','custom','unit'].includes(e.mode))delete o.mode;if('sid' in e)o.sid=fix('e',e.sid);
+  if('no' in e&&!(Number.isInteger(e.no)&&e.no>0))delete o.no;if('how' in e&&!HOWS.some(h=>h[0]===e.how))delete o.how;if('src' in e||e.unitId===OTHER)o.src=str(e.src)||'إيراد تاني';
+  if('kind' in e&&!['job','adjust'].includes(e.kind))delete o.kind;if('job' in e)o.job=fix('e',e.job);if('cost' in e&&!(int(e.cost)>0))delete o.cost;
   if('skip' in e)o.skip=Array.isArray(e.skip)?e.skip.map(x=>fix('u',x)):[];
   if(e.type==='payment')o.unitId=fix('u',e.unitId);if(e.photo)o.photo=fix('p',e.photo);
   if('alloc' in e){o.alloc={};if(obj(e.alloc))for(const k of Object.keys(e.alloc)){const v=int(e.alloc[k]);if(!isNaN(v))o.alloc[fix('u',k)]=v}}
@@ -1290,7 +1340,7 @@ function cleanBackup(d){const st=d&&d.state;if(!st||!Array.isArray(st.units)||!A
  for(const k in DEF.settings)if(k in src&&k!=='cats'&&typeof src[k]===typeof DEF.settings[k])set[k]=src[k];
  if(Array.isArray(src.cats))set.cats=src.cats.filter(x=>typeof x==='string'&&x.trim());
  if(![18,22,26,32].includes(set.size))set.size=18;if(!['paper','night','signal'].includes(set.look))set.look='paper';if(!['ar','en'].includes(set.digits))set.digits='ar';
- if(!['off','text','photo'].includes(set.autoRc))set.autoRc='off';if(!(set.rate>0&&set.rate<=2))set.rate=.9;set.openFund=int(set.openFund)||0;
+ if(!['off','text','photo'].includes(set.autoRc))set.autoRc='off';if(!(set.rate>0&&set.rate<=2))set.rate=.9;set.openFund=int(set.openFund)||0;set.rcNo=Math.max(0,int(set.rcNo)||0);
  const photos={};if(obj(d.photos))for(const k of Object.keys(d.photos))if(isPhoto(d.photos[k]))photos[fix('p',k)]=d.photos[k];
  return{state:{settings:set,units,entries,lastBackup:goodDate(st.lastBackup)?st.lastBackup:null,lastAutoBackup:goodDate(st.lastAutoBackup)?st.lastAutoBackup:null},photos,bad}}
 /* what was on the phone before each restore: the last 5, for 30 days */
@@ -1301,7 +1351,7 @@ async function keepSafe(){if(!S.units.length)return null;const l=(await safeList
 async function putBackup(b){const ids=new Map();
  for(const[k,v]of Object.entries(b.photos)){const have=await getPhoto(k);if(have===v)continue;const id=have?uid():k;if(!await putPhoto(id,v))return false;if(id!==k)ids.set(k,id)}
  for(const e of b.state.entries)if(e.photo){if(ids.has(e.photo))e.photo=ids.get(e.photo);else if(!b.photos[e.photo]&&!await getPhoto(e.photo)){const d=await findPhoto(e.photo);if(d)await putPhoto(e.photo,d)}}
- const keep=S.lastBackup;if(!await commit(()=>{mergeMain(b.state);S.entries=JSON.parse(JSON.stringify(b.state.entries));if(keep&&(!S.lastBackup||S.lastBackup<keep))S.lastBackup=keep}))return false;
+ const keep=S.lastBackup,no=lastNo(),same=S.units.some(u=>b.state.units.some(x=>x.id===u.id));if(!await commit(()=>{mergeMain(b.state);if(same)S.settings.rcNo=Math.max(no,S.settings.rcNo||0);S.entries=JSON.parse(JSON.stringify(b.state.entries));if(keep&&(!S.lastBackup||S.lastBackup<keep))S.lastBackup=keep}))return false;
  look();F=null;P.setD=null;return true}
 async function restoreFromJson(raw){if(saving)return;let b;try{b=cleanBackup(JSON.parse(raw))}catch(e){warn('الملف ده مش نسخة من البرنامج');return}
  const ids=new Set(b.state.entries.map(e=>e.id)),lost=S.entries.filter(e=>!ids.has(e.id)).length;
