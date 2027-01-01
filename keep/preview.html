@@ -4,6 +4,7 @@ const q=new URLSearchParams(location.search),W=+(q.get('w')||360),HH=+(q.get('h'
 const sets={
  a:[['home'],['home','#uf-gone'],['collect'],['collect','[data-act=qPay]'],['bill'],['expenses'],['expenses','[data-act=repeatFixed]'],['history']],
  b:[['home','[data-act=stmt]'],['report'],['expense'],['expense','#m-equal','=amt:1400','#m-fixed'],['expense','=amt:1.500','#c0','!'],['payment','#pu-U1','=find:شقة ٧','#monthly'],['settings'],['settings','=of:abc','!']],
+ d:[['home'],['home','[data-act=stmt]'],['report'],['collect']],
  c:[['compose'],['backups'],['home','[data-act=remindAll]'],['home','[data-act=newU]'],['home','[data-act=stmt]','[data-act=editU]'],['home','[data-act=stmt]','[data-act=del]'],['payment','#pu-U1','=amt:500','!'],['home','[data-act=billMonth]']]};
 document.documentElement.style.setProperty('--z',q.get('z')||.7);
 const host=document.getElementById('r'),sh=host.attachShadow({mode:'closed'});sh.innerHTML='<style>'+document.querySelector('style').textContent+'</style><div id="r"></div>';const R=sh.getElementById('r');
