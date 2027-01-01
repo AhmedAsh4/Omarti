@@ -180,7 +180,7 @@ input[type=checkbox]{width:1.4rem;height:1.4rem;min-height:0;flex:none;accent-co
 dialog{border:var(--edge) solid var(--color-ink);border-radius:var(--radius-card);background:var(--color-paper);color:var(--color-ink);width:min(92vw,640px);padding:var(--space-lg);box-shadow:var(--shadow-float)}
 dialog::backdrop{background:var(--color-scrim)}
 dialog img{display:block;max-width:100%;max-height:70vh;margin:0 auto var(--space-md)}
-.dacts{display:flex;flex-wrap:wrap;gap:var(--space-sm);margin-top:var(--space-lg)}.dacts .btn{flex:1}
+.dacts{display:flex;flex-wrap:wrap;gap:var(--space-sm);margin-top:var(--space-lg)}.dacts .btn{flex:1 1 7rem;padding-block:var(--space-2xs)}.dacts:has(#dlgAlt:not([hidden])) .btn{flex-basis:100%}
 </style>
 
 <main id="app"><p class="loading">جاري التحميل</p></main>
@@ -901,7 +901,7 @@ function prevText(){const r=calc();
  if(F.mode==='equal'){const mx=Math.max(...v),mn=Math.min(...v);return `على كل شقة ${esc(fmt(mx))}${mx!==mn?' تقريبا':''}، عدد الشقق ${num(n)}، الإجمالي ${esc(fmt(r.total))}`}
  if(F.mode==='fixed')return `الإجمالي ${esc(fmt(r.total))}، عدد الشقق ${num(n)}`;
  return `الإجمالي ${esc(fmt(r.total))}<ul>${Object.entries(r.alloc).map(([id,a])=>`<li>${esc(uName(U(id)))}: ${esc(fmt(a))}</li>`).join('')}</ul>`}
-const errHtml=()=>F.err?`<div class="err" role="alert">${I('alert')}<div><span>${esc(F.err)}</span>${F.pick?`<div class="choices">${F.pick.map(v=>`<button type="button" class="choice" data-act="pickAmt" data-v="${v}">${esc(fmt(v))}</button>`).join('')}</div>`:''}</div></div>`:'';
+const errHtml=()=>F.err?`<div class="err" role="alert">${I('alert')}<div><span>${esc(F.err)}</span>${F.pick?`<div class="choices">${F.pick.map(v=>`<button type="button" class="choice" data-act="pickAmt" data-v="${v}">${esc(dig(fmtIn(v)).replace('.',S.settings.digits==='ar'?'٫':'.')+' '+ccy())}</button>`).join('')}</div>`:''}</div></div>`:'';
 function formHtml(){const cust=F.mode==='custom',fixed=F.mode==='fixed',fromFund=F.mode==='fund',os=formUnits().filter(u=>!u.closed||(F.orig&&F.orig.alloc[u.id])),all=os.length>0&&os.every(u=>F.sel.has(u.id));
  return `<form id="fx" class="form" novalidate>${errHtml()}
  ${cust?'':`<label class="fld"><span class="lbl">${fixed?'المبلغ على كل شقة':'المبلغ كله'} (${esc(ccy())})</span><input id="amt" inputmode="decimal" autocomplete="off" value="${esc(F.amt)}"></label>`}
