@@ -173,6 +173,7 @@ input[type=month],input[type=date]{min-width:0}
 .num{text-align:end;white-space:nowrap}
 .tbl-acts{display:flex;flex-wrap:wrap;gap:var(--space-2xs)}
 .tbl-acts .btn{white-space:nowrap}
+@container app (min-width:30rem) and (max-width:50rem){.tbl--cards tr{grid-template-columns:1fr 1fr;column-gap:var(--space-xl)}.tbl--cards td.td-acts{grid-column:1/-1}}
 /* one card per row until there is room for six columns at the chosen text size */
 .tbl--cards td:first-child{white-space:nowrap}
 @container app (max-width:50rem){.tbl--cards thead{display:none}.tbl--cards tr{display:grid;padding:var(--space-xs) 0;border-bottom:var(--rule-hair) solid var(--color-rule)}.tbl--cards td{display:flex;justify-content:space-between;gap:var(--space-sm);border:0;padding:var(--space-2xs) var(--space-xs);text-align:start}.tbl--cards td::before{content:attr(data-l);color:var(--color-muted)}.tbl--cards td:empty{display:none}.tbl--cards td.td-acts:not(:empty){display:block;padding-top:var(--space-xs)}.tbl--cards td.td-acts::before{display:none}.tbl--cards tfoot tr{border-bottom:5px double var(--color-ink)}.tbl--cards tfoot td{border:0}}
