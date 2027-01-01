@@ -4,6 +4,7 @@ const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png',
   './fonts/readex-pro-arabic-wght-normal.woff2', './fonts/readex-pro-latin-wght-normal.woff2'];
 // Only our own page has this. A wifi login page, a redirect or an error page does not, and must never replace the offline copy.
 const MARK = '<main id="app">';
+const HOME = new URL('./', location.href).pathname;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)));
@@ -29,6 +30,7 @@ async function page(req) {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  if (req.mode === 'navigate') { e.respondWith(page(req)); return; }
+  const path = new URL(req.url).pathname;
+  if (req.mode === 'navigate') { if (path === HOME || path === HOME + 'index.html') e.respondWith(page(req)); return; }
   e.respondWith(caches.match(req).then(r => r || fetch(req)));
 });
