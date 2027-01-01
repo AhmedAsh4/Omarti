@@ -1,9 +1,10 @@
 {
   "name": "omarti",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Omarti (عمارتي): offline, Arabic-first bookkeeping for small building owners' associations. Expenses, dues, WhatsApp messages and PDF statements.",
   "private": true,
   "scripts": {
+    "test": "node --test test/month-report.test.js",
     "serve": "npx --yes http-server www -p 8080 -c-1",
     "sync": "npx cap sync android"
   },

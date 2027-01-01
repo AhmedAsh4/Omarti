@@ -277,8 +277,9 @@ const statusHtml=b=>b>0?`<span class="fig-sm">${esc(fmt(b))}</span><span class="
 const unitStatusHtml=(u,b)=>u&&u.closed?'<span class="tag tag--muted">مغلق</span>'+(b>0?`<span class="fig-sm">${esc(fmt(b))}</span><span class="tag tag--out">عليه</span>`:b<0?`<span class="fig-sm">${esc(fmt(-b))}</span><span class="tag tag--in">ليه</span>`:''):statusHtml(b);
 const repUnitBalTxt=r=>r.u.closed?(r.bal>0?'مغلق (عليه '+fmt(r.bal)+')':'مغلق'):(r.bal>0?fmt(r.bal):r.bal<0?'ليه '+fmt(-r.bal):'خالص');
 
-function balances(){const b={};S.units.forEach(u=>b[u.id]=u.open||0);
- for(const e of S.entries){if(e.type==='payment'){if(e.unitId in b)b[e.unitId]-=e.amount}else if(e.alloc){for(const k in e.alloc)if(k in b)b[k]+=e.alloc[k]}}return b}
+/* m ('YYYY-MM') = balance at the end of that month; no m = live balance */
+function balances(m){const b={};S.units.forEach(u=>b[u.id]=u.open||0);
+ for(const e of S.entries){if(m&&e.date&&e.date.slice(0,7)>m)continue;if(e.type==='payment'){if(e.unitId in b)b[e.unitId]-=e.amount}else if(e.alloc){for(const k in e.alloc)if(k in b)b[k]+=e.alloc[k]}}return b}
 function fund(){let f=S.settings.openFund||0;for(const e of S.entries){if(e.type==='payment')f+=e.amount;else if(e.type==='expense')f-=e.amount}return f}
 function splitW(total,ids,w){const sw=ids.reduce((s,id)=>s+(w(id)||0),0);if(!sw)return null;const al={};let used=0;
  ids.forEach(id=>{al[id]=Math.floor(total*(w(id)||0)/sw);used+=al[id]});let r=total-used;
@@ -524,14 +525,14 @@ function rep(m){const start=m+'-01',inM=e=>e.date&&e.date.startsWith(m);let star
   const desc=isPay?'تحصيل: '+uName(U(e.unitId))+(note?' ('+note+')':''):'مصروف: '+e.cat+(note?' ('+note+')':'');
   const pdfDesc=!isPay&&isOtherCat(e.cat)&&note?'مصروف: '+note:desc;
   return{id:e.id,date:e.date,at:e.at,when:dtShort(e),type:e.type,desc,pdfDesc,added,sub,bal:run}});
- const expT=exps.reduce((s,e)=>s+e.amount,0),payT=pays.reduce((s,e)=>s+e.amount,0),net=payT-expT,endBal=startBal+net,b=balances();
- return{m,label:mstr(m),startBal,exps,pays,moves,expT,payT,net,endBal,
+ const expT=exps.reduce((s,e)=>s+e.amount,0),payT=pays.reduce((s,e)=>s+e.amount,0),net=payT-expT,endBal=startBal+net,b=balances(m);
+ return{m,label:mstr(m),balWhen:m<today().slice(0,7)?'آخر الشهر':'دلوقتي',startBal,exps,pays,moves,expT,payT,net,endBal,
   units:act().map(u=>({u,paid:pays.filter(p=>p.unitId===u.id).reduce((s,p)=>s+p.amount,0),bal:b[u.id]||0}))}}
 const repMsg=d=>lines([S.settings.building,'حساب '+d.label,d.startBal?'رصيد أول الشهر: '+fundTxt(d.startBal):'','المضاف (التحصيل): '+fmt(d.payT),
  'المصروفات: '+fmt(d.expT),...d.exps.map(e=>'- '+dshort(e.date)+' · '+e.cat+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),'المتبقي في الصندوق: '+fundTxt(d.endBal),sig()]);
 const repImg=d=>makeImage({title:'حساب '+d.label,sub:S.settings.building,sections:[
  {head:'المصروفات',cols:[{t:'التاريخ',w:.22},{t:'البند',w:.5},{t:'المبلغ',w:.28,al:'l'}],rows:d.exps.length?d.exps.map(e=>[dshort(e.date),e.cat+(e.note?'، '+e.note:''),fmt(e.amount)]):[['','مفيش','']],total:['','الإجمالي',fmt(d.expT)]},
- {head:'الشقق',cols:[{t:'الشقة',w:.44},{t:'دفع في الشهر',w:.28,al:'l'},{t:'عليه دلوقتي',w:.28,al:'l'}],rows:d.units.map(r=>[uName(r.u),r.paid?fmt(r.paid):'-',repUnitBalTxt(r)])}],
+ {head:'الشقق',cols:[{t:'الشقة',w:.44},{t:'دفع في الشهر',w:.28,al:'l'},{t:'عليه '+d.balWhen,w:.28,al:'l'}],rows:d.units.map(r=>[uName(r.u),r.paid?fmt(r.paid):'-',repUnitBalTxt(r)])}],
  foot:'المتبقي في الصندوق: '+fundTxt(d.endBal)});
 function repPdf(d){
  const rows=d.startBal?[['—','رصيد مُرحّل من قبل الشهر','','',fundTxt(d.startBal)]]:[];
@@ -543,7 +544,7 @@ function repPdf(d){
   sections:[
    {head:'حركات الشهر (الإضافات والمصروفات)',cols:[{t:'التاريخ',w:.21},{t:'البيان',w:.31},{t:'مضاف (+)',w:.16,al:'l',col:'#006863'},{t:'مخصوم (-)',w:.16,al:'l',col:'#9b1c1c'},{t:'المتبقي',w:.16,al:'l'}],
     rows,total:['','إجمالي الشهر والمتبقي',d.payT?'+'+fmt(d.payT):fmt(0),d.expT?'-'+fmt(d.expT):fmt(0),fundTxt(d.endBal)]},
-   {head:'موقف الشقق في الشهر',pageBreak:true,cols:[{t:'الشقة',w:.44},{t:'دفع في الشهر',w:.28,al:'l'},{t:'المطلوب دلوقتي',w:.28,al:'l'}],
+   {head:'موقف الشقق في الشهر',pageBreak:true,cols:[{t:'الشقة',w:.44},{t:'دفع في الشهر',w:.28,al:'l'},{t:'المطلوب '+d.balWhen,w:.28,al:'l'}],
     rows:d.units.length?d.units.map(r=>[uName(r.u),r.paid?fmt(r.paid):'-',repUnitBalTxt(r)]):[['مفيش شقق','','']]}],
   foot:'المتبقي: '+fundTxt(d.endBal)})}
 async function exportMonthPdf(m,btn){if(btn)btn.disabled=true;announce('جاري تجهيز ملف PDF');
