@@ -11,6 +11,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
+/* Arabic digits only: clearer shapes, a bigger zero, and decimal and thousands marks that differ */
+@font-face{font-family:"Omarti Digits";font-style:normal;font-display:swap;font-weight:160 700;src:url(fonts/omarti-digits.woff2) format("woff2");unicode-range:U+0660-0669,U+066B-066C}
 @font-face{font-family:"Readex Pro";font-style:normal;font-display:swap;font-weight:160 700;src:url(fonts/readex-pro-arabic-wght-normal.woff2) format("woff2-variations");unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
 @font-face{font-family:"Readex Pro";font-style:normal;font-display:swap;font-weight:160 700;src:url(fonts/readex-pro-latin-wght-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 </style>
@@ -31,7 +33,7 @@
  --color-rule:oklch(87% 0.004 100);--color-edge:oklch(55% 0 0);
  --color-accent:oklch(48% 0.095 188);--color-accent-soft:oklch(92% 0.05 190);--color-accent-soft-ink:oklch(26% 0.05 190);
  --color-focus:oklch(48% 0.095 188);--color-scrim:oklch(16% 0 0 / .55);--shadow-float:0 16px 40px oklch(20% 0 0 / .18);
- --font-body:"Readex Pro",system-ui,"Noto Sans Arabic",Tahoma,sans-serif;
+ --font-body:"Omarti Digits","Readex Pro",system-ui,"Noto Sans Arabic",Tahoma,sans-serif;
  --text-sm:.875rem;--text-md:1rem;--text-lg:1.15rem;--text-xl:1.35rem;--text-2xl:1.7rem;--text-3xl:2.2rem;
  --space-2xs:.25rem;--space-xs:.5rem;--space-sm:.75rem;--space-md:1rem;--space-lg:1.5rem;--space-xl:2rem;--space-2xl:3rem;
  --radius-control:10px;--radius-card:12px;--radius-pill:999px;--rule-hair:1px;--rule-firm:2px;--edge:2px;
@@ -47,6 +49,7 @@ h1,h2,h3{color:var(--color-ink);font-weight:600;line-height:1.35;margin:0;overfl
 p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit;letter-spacing:0}
 :focus-visible{outline:3px solid var(--color-focus);outline-offset:3px}
+h1:focus{outline:none} /* the title takes focus for screen readers only, it is not a control */
 a{color:var(--color-ink);text-underline-offset:.2em}
 ::selection{background:var(--color-accent-soft);color:var(--color-accent-soft-ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -91,7 +94,7 @@ html[data-demo] #app{max-width:460px}html[data-demo] .home{grid-template-columns
 .totals dd{margin:0;color:var(--color-ink);font-size:var(--text-2xl);font-weight:600;line-height:1.3}
 /* a long amount gets smaller before it can run off a narrow screen */
 .totals>div:first-child dd{font-size:var(--text-3xl)}
-.n{white-space:nowrap;font-size:min(1em,calc((100cqi - 2.5rem)/(var(--len)*.56)))}
+.n{white-space:nowrap;font-size:min(1em,calc((100cqi - 2.5rem)/(var(--len)*.6)))}
 .dbl{display:inline-block;border-bottom:5px double var(--color-ink);padding-bottom:var(--space-2xs)}
 .u{font-size:.5em;font-weight:400;color:var(--color-muted)}
 .home{display:grid;gap:var(--space-xl)}
@@ -142,7 +145,10 @@ fieldset{border:0;margin:0 0 var(--space-lg);padding:0;min-width:0}
 input,select,textarea{width:100%;min-height:var(--tap);padding:0 var(--space-sm);border:var(--edge) solid var(--color-edge);border-radius:var(--radius-control);background:var(--color-paper);color:var(--color-ink);font-size:var(--text-lg)}
 input:focus-visible,textarea:focus-visible{outline:3px solid var(--color-focus);outline-offset:0}
 textarea{padding:var(--space-sm);min-height:8rem;line-height:1.7}
-input[type=checkbox]{width:1.4rem;height:1.4rem;min-height:0;flex:none;accent-color:var(--color-ink)}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;display:grid;place-content:center;width:1.6rem;height:1.6rem;min-height:0;padding:0;margin:0;flex:none;border-radius:6px;cursor:pointer}
+input[type=checkbox]::before{content:"";width:.5rem;height:.9rem;margin-top:-.2rem;border:solid var(--color-paper);border-width:0 .22rem .22rem 0;transform:rotate(45deg);visibility:hidden}
+input[type=checkbox]:checked{background:var(--color-ink);border-color:var(--color-ink)}
+input[type=checkbox]:checked::before{visibility:visible}
 .choices{display:flex;flex-wrap:wrap;gap:var(--space-xs)}
 .choice{display:inline-flex;align-items:center;gap:var(--space-2xs);min-height:var(--tap);padding:0 var(--space-md);border:var(--edge) solid var(--color-edge);border-radius:var(--radius-control);background:var(--color-paper);color:var(--color-ink);font-weight:500;cursor:pointer;transition:background-color var(--dur-short) var(--ease-out)}
 .choice:hover{background:var(--color-paper-2)}
@@ -417,9 +423,10 @@ function wrapLines(x,s,max){
   if(cur)out.push(cur);
  }
  return out}
+const loadFonts=()=>Promise.all(['400','600'].flatMap(w=>[document.fonts.load(w+' 40px "Readex Pro"','ابت'),document.fonts.load(w+' 40px "Omarti Digits"','٠١٢')])).catch(()=>{});
 /* laid out twice: once to measure the height, once to draw. Text wraps and amounts shrink a little before they wrap, so nothing is cut. */
-async function makeImage(o){try{await document.fonts.load('600 40px "Readex Pro"','ابت')}catch(e){}
- const W=1080,P=56,FF='"Readex Pro",system-ui,Tahoma,sans-serif',LH=42,inner=W-2*P;
+async function makeImage(o){await loadFonts();
+ const W=1080,P=56,FF='"Omarti Digits","Readex Pro",system-ui,Tahoma,sans-serif',LH=42,inner=W-2*P;
  const layout=(x,H)=>{x.direction='rtl';x.textBaseline='top';
   x.fillStyle=IMG.paper;x.fillRect(0,0,W,H);x.fillStyle=IMG.accent;x.fillRect(0,0,W,12);
   let y=P;const line=(yy,w,col)=>{x.fillStyle=col;x.fillRect(P,yy,inner,w)};
@@ -470,8 +477,8 @@ async function canvasesToPdf(canvases){
  const out=new Uint8Array(len);let p=0;for(const u of parts){out.set(u,p);p+=u.length}
  return new Blob([out],{type:'application/pdf'})}
 async function makePdfDoc(o){
- try{await document.fonts.load('600 40px "Readex Pro"','ابت')}catch(e){}
- const W=1240,H=1754,P=56,BOT=104,inner=W-2*P,FF='"Readex Pro",system-ui,Tahoma,sans-serif',pages=[];
+ await loadFonts();
+ const W=1240,H=1754,P=56,BOT=104,inner=W-2*P,FF='"Omarti Digits","Readex Pro",system-ui,Tahoma,sans-serif',pages=[];
  let x=null,y=P;
  const newPage=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const cx=c.getContext('2d');cx.direction='rtl';cx.textBaseline='top';
   cx.fillStyle=IMG.paper;cx.fillRect(0,0,W,H);cx.fillStyle=IMG.accent;cx.fillRect(0,0,W,pages.length?8:14);pages.push(c);x=cx;y=P;return cx};
@@ -1011,7 +1018,7 @@ SCR.send={needs:'send',title:()=>P.send.title,html(){const o=P.send,us=o.ids.map
  return `<div class="form">${o.group?`<a class="btn btn--wide" href="${esc(wa('',o.group))}" target="_blank" rel="noopener" style="margin-bottom:var(--space-md)">${I('chat')}<span>ابعت لجروب العمارة</span></a>`:''}
  <p class="hint" style="margin-bottom:var(--space-md)">اضغط ابعت قدام كل شقة. واتساب هيفتح والرسالة جاهزة، اضغط إرسال وارجع هنا${n?'. اتبعت لـ '+num(n)+' من '+num(us.length):''}</p>
  <ul class="ledger">${us.map(u=>{const p=normPhone(u.phone),s=o.sent.has(u.id);return `<li class="srow"><span class="who"><span class="nm">${esc(uLab(u))}</span>${u.name?`<span class="sub">${esc(u.name)}</span>`:''}</span>
-  <span class="amt">${s?'<span class="tag tag--in">اتبعت</span>':''}${p?`<a class="btn${s?'':' btn--primary'}" data-act="sent" data-u="${esc(u.id)}" href="${esc(wa(p,o.text(u)))}" target="_blank" rel="noopener" aria-label="ابعت لـ ${esc(uName(u))}">${s?'تاني':'ابعت'}</a>`
+  <span class="amt">${s?'<span class="tag tag--in">اتبعت</span>':''}${p?`<a class="btn${s?'':' btn--primary'}" data-act="sent" data-u="${esc(u.id)}" href="${esc(wa(p,o.text(u)))}" target="_blank" rel="noopener" aria-label="ابعت لـ ${esc(uName(u))}">${s?'ابعت تاني':'ابعت'}</a>`
   :`<button type="button" class="btn" data-act="editU" data-u="${esc(u.id)}">${u.phone?"عدّل الرقم":"أضف رقم"}</button>`}</span></li>`}).join('')||'<li class="srow">مفيش شقق هنا</li>'}</ul></div>`},
  say(){const o=P.send;return o.title+'. '+num(o.ids.length)+' شقة. اضغط ابعت قدام كل شقة.'}};
 
@@ -1061,8 +1068,8 @@ SCR.collect={title:()=>'تحصيل سريع',
   /* a flat just collected keeps its row, with no live button, so a second tap can never land on the next flat */
   const rows=act().filter(u=>byU.has(u.id)||held.has(u.id)).map(u=>{const x=byU.get(u.id),lp=x?null:(done.find(d=>d.u.id===u.id)||{}).lastPay;
    return `<li><div class="srow${x?'':' held'}"><span class="who"><span class="nm">${esc(uLab(u))}</span>${u.name?`<span class="sub">${esc(u.name)}</span>`:''}</span>
-    <span class="amt">${x?`<button type="button" class="btn btn--primary" data-act="qPay" data-u="${esc(u.id)}" data-a="${x.due}">${I('check')}<span>دفع ${esc(fmt(x.due))}</span></button><button type="button" class="btn btn--bare btn--sm" data-act="go" data-to="payment" data-u="${esc(u.id)}">تاني</button>`
-    :`<button type="button" class="btn" disabled>${I('check')}<span>اتسجل ${lp?esc(fmt(lp.amount)):''}</span></button><span class="btn btn--bare btn--sm" style="visibility:hidden" aria-hidden="true">تاني</span>`}</span></div></li>`});
+    <span class="amt">${x?`<button type="button" class="btn btn--primary" data-act="qPay" data-u="${esc(u.id)}" data-a="${x.due}">${I('check')}<span>دفع ${esc(fmt(x.due))}</span></button><button type="button" class="btn btn--bare btn--sm" data-act="go" data-to="payment" data-u="${esc(u.id)}">مبلغ تاني</button>`
+    :`<button type="button" class="btn" disabled>${I('check')}<span>اتسجل ${lp?esc(fmt(lp.amount)):''}</span></button><span class="btn btn--bare btn--sm" style="visibility:hidden" aria-hidden="true">مبلغ تاني</span>`}</span></div></li>`});
   return `<div class="form"><section class="sheet" style="margin-bottom:var(--space-md)"><dl class="totals">
    <div><dt>${f<0?'الصندوق ناقص':'المتبقي في الصندوق'}</dt><dd><span class="dbl">${figHtml(Math.abs(f))}</span></dd></div>
    <div><dt>باقي للتحصيل</dt><dd>${figHtml(todoTot)}</dd></div></dl>
