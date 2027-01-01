@@ -1,7 +1,7 @@
 // Offline cache for the app. Bump VERSION whenever a file changes so devices pick up the update.
-const VERSION = 'emarti-v14';
+const VERSION = 'emarti-v15';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
-  './fonts/readex-pro-arabic-wght-normal.woff2', './fonts/readex-pro-latin-wght-normal.woff2'];
+  './fonts/readex-pro-arabic-wght-normal.woff2', './fonts/readex-pro-latin-wght-normal.woff2', './fonts/omarti-digits.woff2'];
 // Only our own page has this. A wifi login page, a redirect or an error page does not, and must never replace the offline copy.
 const MARK = '<main id="app">';
 const HOME = new URL('./', location.href).pathname;
