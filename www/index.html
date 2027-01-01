@@ -100,6 +100,8 @@ html[data-demo] #app{max-width:460px}html[data-demo] .home{grid-template-columns
 .home{display:grid;gap:var(--space-xl)}
 .side{display:grid;gap:var(--space-lg);align-content:start}
 @media(min-width:900px){.home{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.side{position:sticky;top:5rem}}
+/* a tablet held upright: the totals and the menu sit side by side, so the flats start higher */
+@media(max-width:899px){@container app (min-width:34rem){.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:var(--space-lg)}.side>nav{grid-column:2;grid-row:1/3}.side>.sheet,.side>.pair{grid-column:1}.side>.pair{align-content:start}}}
 .sec-h{display:flex;justify-content:space-between;align-items:center;gap:var(--space-sm);margin-bottom:var(--space-xs)}
 .sec-h h2,h2.sec{font-size:var(--text-lg)}
 h2.sec{margin:var(--space-xl) 0 var(--space-sm)}
@@ -215,6 +217,7 @@ dialog img{display:block;max-width:100%;max-height:70vh;margin:0 auto var(--spac
 
 <script>
 {
+const VER='1.1.0'; /* same as package.json and android/app/build.gradle */
 const $=s=>document.querySelector(s);
 const app=$('#app');
 
@@ -445,12 +448,13 @@ async function shrinkToData(file){try{const bmp=await createImageBitmap(file);co
  c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.6)}catch(e){return null}}
 function canShareFiles(){if(NATIVE)return !!(CP.Share&&CP.Filesystem);try{return !!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]}))}catch(e){return false}}
 const toB64=async d=>{if(typeof d==='string')d=new Blob([d],{type:'application/json'});const u=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(d)});return String(u).split(',')[1]};
+let lastSave='';
 async function saveFile(name,data,text){
  if(NATIVE&&CP.Share&&CP.Filesystem){try{const w=await CP.Filesystem.writeFile({path:name,data:await toB64(data),directory:'CACHE'});
    await CP.Share.share({title:name,text:text||undefined,files:[w.uri],dialogTitle:'ابعت على واتساب'});return true}
-  catch(e){const m=String((e&&e.message)||e);if(/cancel/i.test(m))return false;warn('مقدرتش أبعت الملف');return false}}const type=name.endsWith('.pdf')?'application/pdf':name.endsWith('.png')?'image/png':name.endsWith('.jpg')?'image/jpeg':'application/json';const file=new File([data],name,{type});
+  catch(e){const m=String((e&&e.message)||e);if(/cancel/i.test(m))return false;warn('مقدرتش أبعت الملف');return false}}const type=name.endsWith('.pdf')?'application/pdf':name.endsWith('.png')?'image/png':name.endsWith('.jpg')?'image/jpeg':name.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/json';const file=new File([data],name,{type});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share(text?{files:[file],text}:{files:[file]});return true}}catch(e){if(e&&e.name==='AbortError')return false}
- try{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);lastSave='download';
   toast(name.endsWith('.pdf')?'اتحفظ ملف PDF في التنزيلات. افتح واتساب وابعته من هناك':'اتحفظ الملف في التنزيلات. افتح واتساب وابعته من هناك');return true}catch(e){warn('مقدرتش أحفظ الملف');return false}}
 const IMG={paper:'#fdfdfc',ink:'#151515',muted:'#5a5a5a',rule:'#d8d8d4',well:'#f2f2ef',accent:'#00716c'};
 function fit(x,s,max){if(x.measureText(s).width<=max)return s;while(s.length>1&&x.measureText(s+'…').width>max)s=s.slice(0,-1);return s+'…'}
@@ -529,6 +533,7 @@ async function canvasesToPdf(canvases){
  str(`trailer\n<< /Size ${total+1} /Root 1 0 R >>\nstartxref\n${xrefOff}\n%%EOF\n`);
  const out=new Uint8Array(len);let p=0;for(const u of parts){out.set(u,p);p+=u.length}
  return new Blob([out],{type:'application/pdf'})}
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
 async function makePdfDoc(o){
  await loadFonts();
  const W=1240,H=1754,P=56,BOT=104,inner=W-2*P,FF='"Omarti Digits","Readex Pro",system-ui,Tahoma,sans-serif',pages=[];
@@ -592,9 +597,54 @@ async function makePdfDoc(o){
   for(const r of s.rows){const m=measureCells(r,false);if(y+m.h>H-BOT&&y>P){newPage();drawSecHead(true);drawHeadRow()}drawMeasuredCells(m,false);line(y-1,1,IMG.rule)}
   if(s.total){const m=measureCells(s.total,true);if(y+m.h+16>H-BOT&&y>P){newPage();drawSecHead(true);drawHeadRow()}drawMeasuredCells(m,true);line(y,3,IMG.ink);line(y+7,3,IMG.ink);y+=16}
   y+=30}
+ /* two bill photos to a page, each as large as it fits */
+ const PH=(H-BOT-P-2*60)/2;let slot=0;
+ for(const ph of o.photos||[]){let im;try{im=await loadImg(ph.src)}catch(e){continue}
+  if(slot%2===0){newPage();slot=0}y=P+slot*(PH+60);slot++;
+  x.font='600 26px '+FF;x.fillStyle=IMG.ink;x.textAlign='right';x.fillText(fit(x,ph.cap,inner),W-P,y);
+  const h=PH-50,k=Math.min(inner/im.width,h/im.height,2),w2=im.width*k,h2=im.height*k;x.drawImage(im,(W-w2)/2,y+46,w2,h2)}
  for(let i=0;i<pages.length;i++){const px=pages[i].getContext('2d');px.fillStyle=IMG.rule;px.fillRect(P,H-84,inner,1.5);px.font='500 22px '+FF;px.fillStyle=IMG.muted;
   if(o.foot){px.textAlign='right';px.fillText(fit(px,o.foot,inner-220),W-P,H-64)}px.textAlign='left';px.fillText('صفحة '+num(i+1)+' من '+num(pages.length),P,H-64)}
  return canvasesToPdf(pages)}
+
+/* ---------- Excel file ---------- */
+/* an .xlsx is a zip of small XML files. It is written here by hand, uncompressed, so the app needs no library */
+const CRC=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n});
+function zip(files){const enc=new TextEncoder(),out=[],dir=[];let at=0;
+ const rec=(sig,f,extra)=>{const b=new Uint8Array((sig===0x02014b50?46:30)+f.nm.length),v=new DataView(b.buffer),o=sig===0x02014b50?2:0;v.setUint32(0,sig,true);if(o)v.setUint16(4,20,true);
+  v.setUint16(4+o,20,true);v.setUint16(6+o,0x800,true);v.setUint16(12+o,0x21,true);v.setUint32(14+o,f.crc,true);v.setUint32(18+o,f.d.length,true);v.setUint32(22+o,f.d.length,true);v.setUint16(26+o,f.nm.length,true);if(o)v.setUint32(42,extra,true);b.set(f.nm,b.length-f.nm.length);return b};
+ for(const[name,text]of files){const d=enc.encode(text);let c=-1;for(const x of d)c=CRC[(c^x)&255]^(c>>>8);const f={nm:enc.encode(name),d,crc:(c^-1)>>>0},h=rec(0x04034b50,f);dir.push(rec(0x02014b50,f,at));out.push(h,d);at+=h.length+d.length}
+ const size=dir.reduce((s,b)=>s+b.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,dir.length,true);v.setUint16(10,dir.length,true);v.setUint32(12,size,true);v.setUint32(16,at,true);
+ const all=[...out,...dir,end],r=new Uint8Array(at+size+22);let p=0;for(const b of all){r.set(b,p);p+=b.length}return r}
+const xe=s=>esc(String(s??'').replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD]|[\uD800-\uDFFF]/gu,''));
+const colA=i=>String.fromCharCode(65+i);
+/* cells: text, {m: piasters}, {d: 'YYYY-MM-DD'}, {n: number}, {sum: piasters} = a total that adds up its own column */
+function sheetXml(s){const cell=(c,i,r,hd)=>{const at=`r="${colA(i)}${r}"`;if(c===''||c===null||c===undefined)return'';
+  if(typeof c==='object'){if('m' in c)return c.m?`<c ${at} s="2"><v>${c.m/100}</v></c>`:'';if('d' in c)return c.d?`<c ${at} s="3"><v>${utcMs(c.d)/864e5+25569}</v></c>`:'';if('n' in c)return c.n?`<c ${at}><v>${c.n}</v></c>`:'';
+   return`<c ${at} s="4"><f>SUM(${colA(i)}2:${colA(i)}${Math.max(r-1,2)})</f><v>${c.sum/100}</v></c>`}
+  return`<c ${at} t="inlineStr"${hd?' s="1"':''}><is><t xml:space="preserve">${xe(c)}</t></is></c>`};
+ const rows=[s.cols.map(c=>c[0]),...s.rows];
+ return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${s.cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c[1]}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r,k)=>`<row r="${k+1}">${r.map((c,i)=>cell(c,i,k+1,!k||r.bold)).join('')}</row>`).join('')}</sheetData></worksheet>`}
+function makeXlsx(sheets){const X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',K='http://schemas.openxmlformats.org/package/2006/';
+ const ct='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+ return zip([['[Content_Types].xml',`${X}<Types xmlns="${K}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${ct}styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${ct}worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',`${X}<Relationships xmlns="${K}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${K}relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>`],
+  ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)])])}
+/* the whole book: the flats, everything that moved the fund, and everything on each flat's account. Each total matches the app */
+function bookXlsx(){const b=balances(),un=unpaid(),es=S.entries.slice().sort(byDate),sum=(rows,i)=>({sum:rows.reduce((s,r)=>s+((r[i]&&r[i].m)||0),0)}),tot=(rows,cells)=>{const t=[...cells];t.bold=true;rows.push(t)};
+ const flats=S.units.map(u=>[uLab(u),u.name,u.phone,u.owner||'',u.ownerPhone||'',u.archived?'متشالة':u.closed?'مغلق':'',{m:u.fee||0},{m:b[u.id]||0},(b[u.id]||0)>0?(un[u.id][0].from?mstr(un[u.id][0].from):'قبل البرنامج'):'']);
+ tot(flats,['الإجمالي','','','','','','',sum(flats,7)]);
+ const fundR=[];if(S.settings.openFund)fundR.push([{d:''},'رصيد قبل البرنامج','','','','',{m:S.settings.openFund>0?S.settings.openFund:0},{m:S.settings.openFund<0?-S.settings.openFund:0}]);
+ for(const e of es){if(e.type==='charge')continue;const pay=e.type==='payment';fundR.push([{d:e.date},isInc(e)?'إيراد تاني':pay?'دفعة':'مصروف',isInc(e)?e.src:pay?'':e.cat,pay&&!isInc(e)?uName(U(e.unitId)):'',e.note||'',[howTxt(e),e.no?'إيصال '+e.no:''].filter(Boolean).join('، '),{m:pay?e.amount:0},{m:pay?0:e.amount}])}
+ tot(fundR,['','الإجمالي','','','','',sum(fundR,6),sum(fundR,7)]);
+ const acc=[];for(const u of S.units)for(const r of stmtRows(u))acc.push([uLab(u),{d:r.date},r.desc,{m:r.plus},{m:r.cut||!r.date?0:r.minus},{m:r.cut||!r.date?r.minus:0}]);
+ tot(acc,['الإجمالي','','',sum(acc,3),sum(acc,4),sum(acc,5)]);
+ return makeXlsx([{name:'الشقق',cols:[['الشقة',14],['الساكن',22],['الموبايل',16],['المالك',22],['موبايل المالك',16],['الحالة',10],['المبلغ الشهري',14],['عليه دلوقتي',16],['من إمتى',18]],rows:flats},
+  {name:'الصندوق',cols:[['التاريخ',13],['النوع',18],['البند',18],['الشقة',26],['ملاحظة',34],['طريقة الدفع',22],['داخل',14],['خارج',14]],rows:fundR},
+  {name:'حساب الشقق',cols:[['الشقة',14],['التاريخ',13],['البيان',44],['عليه',14],['دفع',14],['خصم أو رصيد قديم',18]],rows:acc}])}
 
 /* ---------- navigation ---------- */
 let cur='home',P={},F=null,navDepth=0,homeF='all',findQ='';
@@ -754,6 +804,17 @@ const rep=m=>({m,label:mstr(m),balWhen:m<today().slice(0,7)?'آخر الشهر':
 function goneIn(u,m0,m,bal){let last=u.archivedAt?prevMonth(u.archivedAt.slice(0,7)):'';
  for(const e of S.entries)if(e.date&&(e.unitId===u.id||(e.alloc&&e.alloc[u.id]))){const em=e.date.slice(0,7);if(em>=m0&&em<=m)return true;if(!u.archivedAt&&em>last)last=em}
  return!!bal&&m0<=last}
+/* the year for the owners' meeting: what came in, what it was spent on, who still owes */
+function yearRep(y){const now=today().slice(0,7),end=y+'-12',m=end>now&&y===now.slice(0,4)?now:end,d=span(y+'-01',m),by=(l,k)=>{const o=new Map();for(const e of l)o.set(k(e),(o.get(k(e))||0)+e.amount);return[...o].sort((a,b)=>b[1]-a[1])};
+ const owe=d.units.filter(r=>r.bal>0&&!r.u.archived).sort((a,b)=>b.bal-a.bal);
+ return{y,m,now:m===now,label:'سنة '+dig(y),...d,cats:by(d.exps,e=>e.cat),srcs:by(d.incs,e=>e.src),owe,oweT:owe.reduce((s,r)=>s+r.bal,0),cutT:d.adjs.reduce((s,e)=>s+(e.amount<0?-e.amount:0),0)}}
+const yearSecs=d=>[
+ {head:'المصروفات',cols:[{t:'البند',w:.64},{t:'المبلغ',w:.36,al:'l'}],rows:d.cats.length?d.cats.map(([k,v])=>[k,fmt(v)]):[['مفيش','']],total:['الإجمالي',fmt(d.expT)]},
+ ...(d.srcs.length?[{head:'إيرادات تانية',cols:[{t:'البيان',w:.64},{t:'المبلغ',w:.36,al:'l'}],rows:d.srcs.map(([k,v])=>[k,fmt(v)]),total:['الإجمالي',fmt(d.incT)]}]:[]),
+ {head:d.now?'لسه عليهم فلوس':'كان عليهم فلوس آخر السنة',cols:[{t:'الشقة',w:.42},{t:'من إمتى',w:.3},{t:'المبلغ',w:.28,al:'l'}],rows:d.owe.length?d.owe.map(r=>[uName(r.u),lateTxt(r.debts,d.m),fmt(r.bal)]):[['كل الشقق خالصة','','']],...(d.owe.length?{total:['الإجمالي','',fmt(d.oweT)]}:{})}];
+const yearSum=d=>[{l:'رصيد أول السنة',v:fundTxt(d.startBal)},{l:'اتحصل من السكان',v:fmt(d.payT),sub:d.cutT?'وخصومات '+fmt(d.cutT):'',col:'#006863'},...(d.incT?[{l:'إيرادات تانية',v:fmt(d.incT),col:'#006863'}]:[]),{l:'المصروفات',v:fmt(d.expT),col:'#9b1c1c'},{l:d.now?'المتبقي في الصندوق':'المتبقي آخر السنة',v:fundTxt(d.endBal),dbl:true}];
+const yearPdf=d=>makePdfDoc({title:'ملخص '+d.label,sub:[S.settings.building,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join(' · '),summary:yearSum(d),sections:yearSecs(d),foot:'المتبقي: '+fundTxt(d.endBal)});
+const yearImg=d=>makeImage({title:'ملخص '+d.label,sub:S.settings.building,sections:[{noHead:1,cols:[{t:'',w:.55},{t:'',w:.45,al:'l'}],rows:yearSum(d).map(x=>[x.l,x.v])},...yearSecs(d)]});
 const repMsg=d=>lines([S.settings.building,'حساب '+d.label,d.startBal?'رصيد أول الشهر: '+fundTxt(d.startBal):'','المضاف (التحصيل): '+fmt(d.payT),...d.incs.map(e=>'إيراد '+e.src+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),
  'المصروفات: '+fmt(d.expT),...d.exps.map(e=>'- '+dshort(e.date)+' · '+e.cat+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),'المتبقي في الصندوق: '+fundTxt(d.endBal),sig()]);
 const repImg=d=>makeImage({title:'حساب '+d.label,sub:S.settings.building,sections:[
@@ -762,7 +823,7 @@ const repImg=d=>makeImage({title:'حساب '+d.label,sub:S.settings.building,sec
  {head:'الشقق',cols:[{t:'الشقة',w:.4},{t:'دفع في الشهر',w:.26,al:'l'},{t:'عليه '+d.balWhen,w:.34,al:'l'}],rows:d.units.map(r=>[repUnitName(r),r.paid?fmt(r.paid):'-',repOwe(r,d.m)])},
  ...(d.adjs.length?[{head:'تعديلات على الشقق',noHead:1,cols:[{t:'',w:.22},{t:'',w:.5},{t:'',w:.28,al:'l'}],rows:adjRows(d)}]:[])],
  foot:'المتبقي في الصندوق: '+fundTxt(d.endBal)});
-function repPdf(d){
+function repPdf(d,photos=[]){
  const rows=d.startBal?[['—','رصيد مُرحّل من قبل الشهر','','',fundTxt(d.startBal)]]:[];
  for(const r of d.moves)rows.push([r.when,r.pdfDesc||r.desc,r.added?'+'+fmt(r.added):'',r.sub?'-'+fmt(r.sub):'',fundTxt(r.bal)]);
  if(!rows.length)rows.push(['','مفيش حركات في الشهر ده','','','']);
@@ -775,9 +836,12 @@ function repPdf(d){
    {head:'موقف الشقق في الشهر',pageBreak:true,cols:[{t:'الشقة',w:.42},{t:'دفع في الشهر',w:.24,al:'l'},{t:'المطلوب '+d.balWhen,w:.34,al:'l'}],
     rows:d.units.length?d.units.map(r=>[repUnitName(r),r.paid?fmt(r.paid):'-',repOwe(r,d.m)]):[['مفيش شقق','','']]},
    ...(d.adjs.length?[{head:'تعديلات على الشقق',cols:[{t:'التاريخ',w:.2},{t:'البيان',w:.56},{t:'المبلغ',w:.24,al:'l'}],rows:adjRows(d)}]:[])],
-  foot:'المتبقي: '+fundTxt(d.endBal)})}
+  photos,foot:'المتبقي: '+fundTxt(d.endBal)})}
+/* the month's bill photos, each with what it was for */
+async function billPhotos(d){const out=[];for(const e of d.exps)if(e.photo){const p=await findPhoto(e.photo);if(isPhoto(p))out.push({src:p,cap:[dshort(e.date),e.cat+(e.note?' ('+e.note+')':''),fmt(e.amount)].join(' · ')})}return out}
 async function exportMonthPdf(m,btn){if(btn)btn.disabled=true;announce('جاري تجهيز ملف PDF');
- try{const d=rep(m),blob=await repPdf(d);await saveFile('emarti-'+m+'.pdf',blob,repMsg(d))}catch(e){warn('مقدرتش أعمل ملف PDF')}finally{if(btn)btn.disabled=false}}
+ const noPh=cur==='report'&&F&&F.noPh;
+ try{const d=rep(m),blob=await repPdf(d,noPh?[]:await billPhotos(d));await saveFile('emarti-'+m+'.pdf',blob,repMsg(d))}catch(e){warn('مقدرتش أعمل ملف PDF')}finally{if(btn)btn.disabled=false}}
 
 /* ---------- actions ---------- */
 const ACT={
@@ -836,6 +900,10 @@ const ACT={
  unarch:async b=>{const id=b.dataset.u,u=U(id);if(saving||!u)return;const dup=sameLabel(u.label,id);
   if(!await commit(()=>{const u=U(id);if(!u)return false;u.archived=false;delete u.archivedAt;if(dup)u.label+=' (قديمة)'}))return;
   haptic('ok');paint();toast('رجعت '+uLab(U(id)))},
+ yStep:b=>{F.y=String(+F.y+ +b.dataset.n);haptic('tap');paint(b.id);const x=document.activeElement;if(!x||x===document.body)app.querySelector('h1').focus({preventScroll:true});announce('سنة '+dig(F.y))},
+ yPdf:async b=>{const y=F.y;b.disabled=true;announce('جاري تجهيز ملف PDF');try{await saveFile('ملخص '+y+'.pdf',await yearPdf(yearRep(y)))}catch(e){warn('مقدرتش أعمل ملف PDF')}finally{b.disabled=false}},
+ yImg:async b=>{const y=F.y;b.disabled=true;try{await saveFile('ملخص '+y+'.png',await yearImg(yearRep(y)))}catch(e){warn('مقدرتش أعمل الصورة')}finally{b.disabled=false}},
+ xlsx:async b=>{b.disabled=true;announce('جاري تجهيز ملف Excel');try{await saveFile('حسابات العمارة '+today()+'.xlsx',new Blob([bookXlsx()]))}catch(e){warn('مقدرتش أعمل ملف Excel')}finally{b.disabled=false}},
  mStep:b=>{F.m=addMonth(F.m,+b.dataset.n);haptic('tap');paint(b.id);const x=document.activeElement;if(!x||x===document.body)app.querySelector('h1').focus({preventScroll:true});announce(mstr(F.m))},
  jobPaid:b=>{F=null;P.eid=null;go('expense',{jobId:b.dataset.id})},
  jobDone:async b=>{const id=b.dataset.id;if(saving)return;if(await commit(()=>{const e=S.entries.find(x=>x.id===id);if(!e)return false;e.done=true})){haptic('ok');paint();toast('اتقفل التجميع',async()=>{if(await commit(()=>{const e=S.entries.find(x=>x.id===id);if(!e)return false;delete e.done}))refresh()})}},
@@ -895,7 +963,8 @@ async function addBill(m,ids){const alloc={};for(const id of ids){const f=unitFe
  if(!await commit(()=>{S.entries.push(e)}))return;
  undoAdd('حساب شهر '+mstr(m),[e.id]);F=null;done(`اتضاف حساب شهر ${mstr(m)}: ${fmt(total)} على ${num(us.length)} شقة`,()=>[
   {icon:'chat',pri:1,label:'ابعت لكل ساكن نصيبه على واتساب',fn:()=>openSend({title:'حساب '+mstr(m),ids:us,text:u=>entryMsg(e,u),group:groupMsg(e)})},
-  {icon:'chat',label:'ابعت ملخص لجروب العمارة',href:wa('',groupMsg(e))}])}
+  {icon:'chat',label:'ابعت ملخص لجروب العمارة',href:wa('',groupMsg(e))},
+  ...(S.lastBackup&&S.lastBackup.slice(0,7)>=today().slice(0,7)?[]:[{icon:'save',label:'ابعت نسخة من الحسابات بره الموبايل',fn:()=>backup()}])])}
 /* who still has something to pay in quick collect. Flats that paid ahead owe nothing, closed flats with an old debt are still collected from,
    and flats with no monthly fee and no movement are only counted. */
 function collectRows(){const m=today().slice(0,7),b=balances(),last={},todo=[],done=[];let noFee=0;
@@ -1343,6 +1412,17 @@ SCR.compose={title:()=>'رسالة لكل السكان',init(){if(!F||F.kind!=='
  submit(){F.err='';const t=F.text.trim();if(!t)return fail('اكتب الرسالة الأول','msg');if(t.includes('...'))return fail('لسه فيه نقط في الرسالة. اكتب مكانها الكلام','msg');
   const full=lines([t,sig()]);P.msgD=F.text;F=null;openSend({title:'إرسال الرسالة',ids:openU().map(u=>u.id),text:()=>full,group:full})}};
 
+SCR.year={title:()=>'ملخص السنة',init(){if(!F||F.kind!=='year')F={kind:'year',y:(P.m||curMon()).slice(0,4)};P.m=null},
+ html(){const d=yearRep(F.y),tbl=(l,t)=>`<ul class="ledger">${l.map(([k,v])=>`<li class="srow"><span class="who">${esc(k)}</span><span class="fig-sm">${esc(fmt(v))}</span></li>`).join('')}<li class="srow"><strong class="who nm">الإجمالي</strong><span class="fig-sm dbl">${esc(fmt(t))}</span></li></ul>`;
+  return `<div class="form"><div class="mbar"><button type="button" id="y-p" class="btn" data-act="yStep" data-n="-1" aria-label="السنة اللي قبلها">${I('back')}</button><span class="dbox">${esc(dig(F.y))}</span><button type="button" id="y-n" class="btn" data-act="yStep" data-n="1" aria-label="السنة اللي بعدها"${F.y>=curMon().slice(0,4)?' disabled':''}>${I('chev')}</button></div>
+  <section class="sheet" style="margin-bottom:var(--space-md)"><dl class="totals"><div><dt>${d.now?'المتبقي في الصندوق':'المتبقي آخر السنة'}</dt><dd><span class="dbl">${d.endBal<0?'ناقص ':''}${figHtml(Math.abs(d.endBal))}</span></dd></div></dl>
+   <div class="sheet-sub">${yearSum(d).slice(0,-1).map(x=>`<div class="mstat"><span>${esc(x.l)}</span><strong>${esc(x.v)}</strong></div>${x.sub?`<div class="mstat"><span>خصومات</span><strong>${esc(fmt(d.cutT))}</strong></div>`:''}`).join('')}</div></section>
+  <div class="acts"><button type="button" class="btn btn--primary" data-act="yPdf">${I('doc')}<span>${SHARE?'ابعت الملخص PDF':'احفظ الملخص PDF'}</span></button><button type="button" class="btn" data-act="yImg">${I(SHARE?'img':'save')}<span>${SHARE?'ابعت الملخص صورة':'احفظ الملخص صورة'}</span></button></div>
+  <h2 class="sec">المصروفات</h2>${d.cats.length?tbl(d.cats,d.expT):'<p>مفيش مصروفات في السنة دي</p>'}
+  ${d.srcs.length?`<h2 class="sec">إيرادات تانية</h2>${tbl(d.srcs,d.incT)}`:''}
+  <h2 class="sec">${d.now?'لسه عليهم فلوس':'كان عليهم فلوس آخر السنة'}</h2>${d.owe.length?`<ul class="ledger">${d.owe.map(r=>{const l=lateTxt(r.debts,d.m);return`<li class="srow"><span class="who"><span class="nm">${esc(uName(r.u))}</span>${l?`<span class="sub">${esc(l)}</span>`:''}</span><span class="fig-sm">${esc(fmt(r.bal))}</span></li>`}).join('')}<li class="srow"><strong class="who nm">الإجمالي</strong><span class="fig-sm dbl">${esc(fmt(d.oweT))}</span></li></ul>`:'<p>كل الشقق خالصة</p>'}</div>`},
+ say(){const d=yearRep(F.y);return`${d.label}. اتحصل ${fmt(d.payT)}.${d.incT?' إيرادات تانية '+fmt(d.incT)+'.':''} المصروفات ${fmt(d.expT)}. المتبقي ${fundTxt(d.endBal)}. ${d.owe.length?num(d.owe.length)+' شقة عليها '+fmt(d.oweT):'كل الشقق خالصة'}.`}};
+
 SCR.report={title:()=>'حساب الشهر',init(){if(!F||F.kind!=='rep'){F={kind:'rep',m:P.m||today().slice(0,7)};P.m=null}},
  html(){const d=rep(F.m),curM=today().slice(0,7),netTxt=d.net>0?'+'+fmt(d.net):d.net<0?'ناقص '+fmt(-d.net):fmt(0);
   const moveRows=[...(d.startBal?[{when:'—',desc:'رصيد مُرحّل من قبل الشهر',added:0,sub:0,bal:d.startBal}]:[]),...d.moves];
@@ -1353,10 +1433,11 @@ SCR.report={title:()=>'حساب الشهر',init(){if(!F||F.kind!=='rep'){F={kin
    ${d.incT?`<div><dt>إيرادات تانية</dt><dd>+${figHtml(d.incT)}</dd></div>`:''}
    <div><dt>مصروفات ${esc(d.label)}</dt><dd>-${figHtml(d.expT)}</dd></div></dl>
    <div class="sheet-sub"><div class="mstat"><span>رصيد أول الشهر</span><strong>${esc(fundTxt(d.startBal))}</strong></div><div class="mstat"><span>صافي الشهر</span><strong>${esc(netTxt)}</strong></div></div></section>
-  <div class="acts"><button type="button" class="btn btn--primary" data-act="repPdf" data-m="${esc(F.m)}">${I('doc')}<span>${SHARE?'ابعت تقرير الشهر PDF على واتساب':'احفظ تقرير الشهر PDF'}</span></button><button type="button" class="btn" data-act="repImg">${I(SHARE?'img':'save')}<span>${SHARE?'ابعت الحساب صورة':'احفظ الحساب صورة'}</span></button><a class="btn" href="${esc(wa('',repMsg(d)))}" target="_blank" rel="noopener">${I('chat')}<span>ابعت ملخص رسالة</span></a></div></div>
+  <div class="acts"><button type="button" class="btn btn--primary" data-act="repPdf" data-m="${esc(F.m)}">${I('doc')}<span>${SHARE?'ابعت تقرير الشهر PDF على واتساب':'احفظ تقرير الشهر PDF'}</span></button><button type="button" class="btn" data-act="repImg">${I(SHARE?'img':'save')}<span>${SHARE?'ابعت الحساب صورة':'احفظ الحساب صورة'}</span></button><a class="btn" href="${esc(wa('',repMsg(d)))}" target="_blank" rel="noopener">${I('chat')}<span>ابعت ملخص رسالة</span></a><button type="button" class="btn" data-act="go" data-to="year" data-m="${esc(F.m)}">${I('cal')}<span>ملخص السنة</span></button></div>
+  ${d.exps.some(e=>e.photo)?`<label class="chk-row" style="margin:var(--space-sm) 0 0"><input id="withPh" type="checkbox" ${F.noPh?'':'checked'}><span>صور الفواتير في آخر ملف PDF</span></label>`:''}</div>
   <h2 class="sec">حركات الشهر (الإضافات والمصروفات)</h2>${moveRows.length?`<div class="scroll"><table class="tbl tbl--cards"><thead><tr><th>التاريخ</th><th>البيان</th><th class="num">مضاف</th><th class="num">مخصوم</th><th class="num">المتبقي</th><th>إجراءات</th></tr></thead><tbody>${moveRows.map(r=>`<tr><td data-l="التاريخ">${esc(r.when)}</td><td data-l="البيان">${esc(r.desc)}</td><td class="num" data-l="مضاف">${r.added?'+'+esc(fmt(r.added)):''}</td><td class="num" data-l="مخصوم">${r.sub?'-'+esc(fmt(r.sub)):''}</td><td class="num" data-l="المتبقي">${esc(fundTxt(r.bal))}</td><td class="td-acts">${r.id?`<div class="tbl-acts">${entryActsHtml(S.entries.find(x=>x.id===r.id))}</div>`:''}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td>الإجمالي والمتبقي</td><td class="num" data-l="مضاف">${d.inT?'+'+esc(fmt(d.inT)):esc(fmt(0))}</td><td class="num" data-l="مخصوم">${d.expT?'-'+esc(fmt(d.expT)):esc(fmt(0))}</td><td class="num" data-l="المتبقي">${esc(fundTxt(d.endBal))}</td><td></td></tr></tfoot></table></div>`:'<p>مفيش حركات في الشهر ده</p>'}  <h2 class="sec">الشقق</h2><div class="scroll"><table class="tbl"><thead><tr><th>الشقة</th><th class="num">دفع في الشهر</th><th class="num">عليه ${esc(d.balWhen)}</th></tr></thead><tbody>${d.units.map(r=>`<tr><td>${esc(repUnitName(r))}</td><td class="num">${r.paid?esc(fmt(r.paid)):'-'}</td><td class="num">${esc(repUnitBalTxt(r))}${r.bal>0&&lateTxt(r.debts,d.m)?`<span class="sub" style="display:block">${esc(lateTxt(r.debts,d.m))}</span>`:''}</td></tr>`).join('')}</tbody></table></div>${d.adjs.length?`<h2 class="sec">تعديلات على الشقق</h2><ul class="ledger">${d.adjs.map(e=>`<li><div class="srow"><span class="who"><span class="nm">${esc(eTitle(e))}${e.note?'، '+esc(e.note):''}</span><span class="sub">${esc(dtShort(e))}</span></span><span class="fig-sm">${esc(fmt(Math.abs(e.amount)))}</span></div><div class="row-acts">${entryActsHtml(e)}</div></li>`).join('')}</ul>`:''}`},
  say(){const d=rep(F.m);return `حساب ${d.label}. اتحصل ${fmt(d.payT)}.${d.incT?' إيرادات تانية '+fmt(d.incT)+'.':''} المصروفات ${fmt(d.expT)}. المتبقي في الصندوق ${fundTxt(d.endBal)}.`},
- change(e){if(e.target.id==='mon'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(e.target.value)){F.m=e.target.value;paint('mon')}}};
+ change(e){if(e.target.id==='withPh'){F.noPh=!e.target.checked;return}if(e.target.id==='mon'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(e.target.value)){F.m=e.target.value;paint('mon')}}};
 
 const HIST=50; // newest first, older ones on request: thousands of rows at once are slow on a tablet
 SCR.history={title:()=>'السجل',init(){if(!F||F.kind!=='hist'){F={kind:'hist',f:P.histF||'all',n:P.histN||HIST,q:''};P.histF=P.histN=null}},
@@ -1403,7 +1484,9 @@ SCR.settings={title:()=>'الإعدادات',init(){if(!F||F.kind!=='set')F={kin
   <label class="fld"><span class="lbl">بنود المصروفات، كل بند في سطر</span><textarea id="cats">${dv('cats',cats().join('\n'))}</textarea></label>
   <button type="submit" class="btn btn--primary btn--wide">احفظ البيانات</button></form>
   <h2 class="sec">نسخة احتياطية</h2><p class="hint" style="margin-bottom:var(--space-sm)">${S.lastAutoBackup?'آخر نسخة يومية: '+esc(dstr(S.lastAutoBackup))+'. ':''}${S.lastBackup?'آخر نسخة بعتّها بره الموبايل: '+esc(dstr(S.lastBackup))+'. ':''}النسخ اليومية بتتحفظ تلقائي في مجلد ${NATIVE?'Documents/3amarti-backups':'على الجهاز'} بحد أقصى ٣٠ يوم.</p>
-  <div class="acts"><button type="button" class="btn btn--primary" data-act="go" data-to="backups">${I('folder')}<span>النسخ اليومية</span></button><button type="button" class="btn" data-act="backup">${I('save')}<span>ابعت نسخة (واتساب/درايف)</span></button><button type="button" class="btn" data-act="restore">استرجاع من ملف</button></div></div>`},
+  <div class="acts"><button type="button" class="btn btn--primary" data-act="go" data-to="backups">${I('folder')}<span>النسخ اليومية</span></button><button type="button" class="btn" data-act="backup">${I('save')}<span>ابعت نسخة (واتساب/درايف)</span></button><button type="button" class="btn" data-act="restore">استرجاع من ملف</button></div>
+  <h2 class="sec">ملف Excel</h2><button type="button" class="btn" data-act="xlsx">${I('save')}<span>كل الحسابات في ملف Excel</span></button>
+  <p class="hint" style="margin-top:var(--space-2xl)">عمارتي، الإصدار <span dir="ltr">${VER}</span></p></div>`},
  say:()=>'هنا تكبّر الكلام، وتغير الألوان، وتشغل أو تقفل الصوت والاهتزاز، وتفتح النسخ اليومية.',
  input(e){const id=e.target.id;if(['bld','mgr','of','cy','cc','cats'].includes(id))setD()[id]=e.target.value},
  async submit(){F.err='';F.pick=null;const s=S.settings,D=setD(),v=(k,d)=>String(D[k]??d).trim();
@@ -1417,8 +1500,9 @@ SCR.settings={title:()=>'الإعدادات',init(){if(!F||F.kind!=='set')F={kin
 SCR.backups={title:()=>'النسخ اليومية',
  init(){P.bkList=null;P.safe=[];Promise.all([listDailyBackups().catch(()=>[]),safeList()]).then(([l,s])=>{P.bkList=l;P.safe=s;if(cur==='backups')paint()})},
  html(){const list=P.bkList;
-  return `<div class="form"><p class="hint" style="margin-bottom:var(--space-md)">المجلد: ${NATIVE?'Documents/3amarti-backups':'الذاكرة المحلية'}. يتحفظ نسخة يوميا تلقائي بحد أقصى ٣٠ يوم، والقديم بيتمسح تلقائي. النسخ دي بتضيع لو الموبايل ضاع، فابعت نسخة بره كل فترة.</p>
-   <button type="button" class="btn btn--primary btn--wide" data-act="runDailyBk" style="margin-bottom:var(--space-lg)">${I('save')}<span>احفظ نسخة النهاردة دلوقتي</span></button>
+  return `<div class="form"><p class="hint" style="margin-bottom:var(--space-md)">المجلد: ${NATIVE?'Documents/3amarti-backups':'الذاكرة المحلية'}. يتحفظ نسخة يوميا تلقائي بحد أقصى ٣٠ يوم، والقديم بيتمسح تلقائي. النسخ دي بتضيع لو الموبايل ضاع.</p>
+   <section class="sheet" style="margin-bottom:var(--space-lg)"><p class="nm">${S.lastBackup?'آخر نسخة بره الموبايل: '+esc(dstr(S.lastBackup)):'مفيش نسخة بره الموبايل'}</p><button type="button" class="btn btn--primary btn--wide" data-act="backup" style="margin-top:var(--space-sm)">${I('chat')}<span>ابعت نسخة (واتساب/درايف)</span></button></section>
+   <button type="button" class="btn btn--wide" data-act="runDailyBk" style="margin-bottom:var(--space-lg)">${I('save')}<span>احفظ نسخة النهاردة دلوقتي</span></button>
    ${list===null?'<p class="loading">جاري قراءة النسخ</p>':list.length?`<ul class="ledger">${list.map(it=>`<li><div class="srow"><span class="who"><span class="nm">${esc(dstr(it.date))}</span><span class="sub">${esc(it.name)}</span></span></div><div class="row-acts"><button type="button" class="btn btn--sm" data-act="restBk" data-d="${esc(it.name)}">${I('repeat')}<span>استرجاع</span></button><button type="button" class="btn btn--sm" data-act="shareBk" data-d="${esc(it.name)}">${I('save')}<span>مشاركة</span></button></div></li>`).join('')}</ul>`:'<p class="hint">لسه مفيش نسخ يومية محفوظة</p>'}
    ${(P.safe||[]).length?`<h2 class="sec">الحسابات قبل الاسترجاع</h2><ul class="ledger">${P.safe.map(x=>`<li class="srow"><span class="who"><span class="nm">${esc(dstr(localDay(x.at)))}، ${esc(tshort(x.at))}</span><span class="sub">${num(x.n)} عملية</span></span><button type="button" class="btn btn--sm" data-act="restSafe" data-at="${x.at}">${I('repeat')}<span>ارجع لها</span></button></li>`).join('')}</ul>`:''}
   </div>`},
@@ -1520,7 +1604,9 @@ async function restoreFromJson(raw){if(saving)return;let b;try{b=cleanBackup(JSO
  if(!await putBackup(b))return;
  undos=[];haptic('ok');if(cur==='home')paint();else go('home',null,true);
  toast('اترجعت النسخة',at?async()=>{const it=(await safeList()).find(x=>x.at===at);if(it&&await putBackup(cleanBackup(JSON.parse(it.json)))){paint();toast('رجعت الحسابات زي ما كانت')}}:null);undos=[]} /* later undone from the list of copies, not from the log: it would take newer entries with it */
-async function backup(){let ok=false;try{ok=await saveFile('نسخة عمارتي '+today()+'.json',await buildBackupJson())}catch(e){warn('مقدرتش أعمل النسخة')}
+/* Sharing sends the copy out of the phone. A browser that can only download leaves it on the same device, so it doesn't count until he says he moved it. */
+async function backup(){let ok=false;lastSave='';try{ok=await saveFile('نسخة عمارتي '+today()+'.json',await buildBackupJson(),lines(['نسخة حسابات '+(S.settings.building||'العمارة')+' يوم '+dstr(today())+'.','عشان ترجّعها: افتح عمارتي، الإعدادات، استرجاع من ملف.']))}catch(e){warn('مقدرتش أعمل النسخة')}
+ if(ok&&lastSave==='download')ok=await ask('النسخة اتحفظت في التنزيلات على الجهاز ده. ابعتها لنفسك على واتساب أو درايف عشان متضعش معاه. بعتّها؟','أيوه بعتّها','لسه');
  if(ok&&await commit(()=>{S.lastBackup=today()}))refresh()}
 $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let t='';try{t=await f.text()}catch(x){}await restoreFromJson(t)});
 
