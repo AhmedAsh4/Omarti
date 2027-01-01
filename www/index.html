@@ -680,7 +680,7 @@ const typed=()=>{const o={...F};if(o.kind==='pay'&&!o.editId){delete o.unit;if(o
 const formKey=()=>F?JSON.stringify(typed(),(k,v)=>['was','err','errAt','pick','photo','pick1','pickU','auto','howSet','orig','info'].includes(k)?undefined:v instanceof Set?[...v].sort():v):'';
 const GUARD=['expense','pay','unit','msg','adjust','fees','income'];
 const dirty=()=>!!F&&(GUARD.includes(F.kind)?F.was!==undefined&&F.was!==formKey():F.kind==='set'&&setDirty());
-const mayLeave=async()=>!dirty()||await ask('اللي كتبته لسه متحفظش. تخرج من غير ما تحفظ؟','أخرج من غير حفظ','كمّل كتابة');
+const mayLeave=async()=>!dirty()||await ask('اللي كتبته لسه متحفظش. تخرج من غير ما تحفظ؟','اخرج من غير حفظ','كمّل كتابة');
 let leaving=false;
 async function back(){if(cur==='home'||leaving)return;leaving=true;try{if(!await mayLeave())return}finally{leaving=false}if(F&&GUARD.includes(F.kind))F=null;if(cur==='settings')P.setD=null;stepBack()}
 function stepBack(){if(navDepth>0){navDepth--;history.back()}else go('home',null,true)}
