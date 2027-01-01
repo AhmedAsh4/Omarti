@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const WWW = path.join(__dirname, '../www');
-const NAMES = ['DB', 'SCR', 'act', 'addBill', 'balAfter', 'balances', 'billedU', 'cleanBackup', 'collectRows', 'commit', 'copyShares',
+const NAMES = ['VER', 'bookXlsx', 'contact', 'giveNo', 'jobGot', 'lastNo', 'lateTxt', 'openJobs', 'receiptMsg', 'remindMsg', 'splitUp', 'stmtRows', 'unpaid', 'yearRep', 'DB', 'SCR', 'act', 'addBill', 'balAfter', 'balances', 'billedU', 'cleanBackup', 'collectRows', 'commit', 'copyShares',
   'fixedTemplatesFor', 'fmt', 'fund', 'missedMonths', 'nfmt', 'normPhone', 'noteFor', 'putBackup', 'readAmt', 'readMNote', 'rep', 'splitW', 'toBill', 'toP'];
 
 function element() {

@@ -102,6 +102,10 @@ html[data-demo] #app{max-width:460px}html[data-demo] .home{grid-template-columns
 @media(min-width:900px){.home{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.side{position:sticky;top:5rem}}
 /* a tablet held upright: the totals and the menu sit side by side, so the flats start higher */
 @media(max-width:899px){@container app (min-width:34rem){.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:var(--space-lg)}.side>nav{grid-column:2;grid-row:1/3}.side>.sheet,.side>.pair{grid-column:1}.side>.pair{align-content:start}}}
+.lock{display:grid;justify-items:center;gap:var(--space-md);max-width:22rem;margin:var(--space-xl) auto;text-align:center}
+.dots{display:flex;gap:var(--space-md)}.dots i{width:1.1rem;height:1.1rem;border:var(--edge) solid var(--color-edge);border-radius:50%}.dots i.on{background:var(--color-ink);border-color:var(--color-ink)}
+.lmsg{min-height:1.7em;color:var(--color-ink);font-weight:500}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-sm);width:100%}.keys .btn{min-height:3.6rem;font-size:var(--text-2xl);font-weight:600}
 .sec-h{display:flex;justify-content:space-between;align-items:center;gap:var(--space-sm);margin-bottom:var(--space-xs)}
 .sec-h h2,h2.sec{font-size:var(--text-lg)}
 h2.sec{margin:var(--space-xl) 0 var(--space-sm)}
@@ -649,7 +653,7 @@ function bookXlsx(){const b=balances(),un=unpaid(),es=S.entries.slice().sort(byD
 /* ---------- navigation ---------- */
 let cur='home',P={},F=null,navDepth=0,homeF='all',findQ='';
 const SCR={};
-const FORMS=['expense','payment','unitEdit','compose','settings','repeat','bill','income','adjust','fees'];
+const FORMS=['expense','payment','unitEdit','compose','settings','repeat','bill','income','adjust','fees','pin'];
 let paintedOn='';
 /* Date boxes write the month in the phone's language. The real box stays on top, invisible, so the phone's own picker, the keyboard and
    screen readers work as usual, and the date is written under it in Arabic. */
@@ -661,7 +665,8 @@ const monthBar=(id,m)=>`<div class="mbar"><button type="button" id="${id}-p" cla
 function head(title,back,extra){return `<header class="bar${title.length>18?' bar--long':''}">${back?`<button type="button" class="btn btn--bare" data-act="back">${I('back')}<span>رجوع</span></button>`:''}<h1 tabindex="-1">${esc(title)}</h1>${extra||''}<button type="button" class="btn btn--bare" data-act="say" aria-label="اقرأ الشاشة بصوت عالي">${I('speak')}<span class="hide-sm">اقرأ</span></button></header>`}
 /* an error sits right above the field it is about */
 function placeErr(){const e=app.querySelector('.err'),f=e&&F&&F.errAt&&document.getElementById(F.errAt),box=f&&f.closest('.fld,fieldset');if(box)box.before(e)}
-function paint(focusId){const s=SCR[cur];paintedOn=today();app.innerHTML=head(s.title(),cur!=='home',s.extra&&s.extra())+(ready?s.html():`<p class="loading">${esc(loadNote||'جاري تحميل الحسابات')}</p>`);placeErr();if(focusId){const el=document.getElementById(focusId);if(el)el.focus({preventScroll:true})}}
+function paint(focusId){if(locked){app.innerHTML=lockHtml();const el=focusId&&document.getElementById(focusId);if(el&&!el.disabled)el.focus({preventScroll:true});return}
+ const s=SCR[cur];paintedOn=today();app.innerHTML=head(s.title(),cur!=='home',s.extra&&s.extra())+(ready?s.html():`<p class="loading">${esc(loadNote||'جاري تحميل الحسابات')}</p>`);placeErr();if(focusId){const el=document.getElementById(focusId);if(el)el.focus({preventScroll:true})}}
 function render(){let n=location.hash.slice(1)||'home';const s=SCR[n];if(!s||(s.needs&&P[s.needs]==null))n='home';if(n!==cur)findQ='';cur=n;if(cur==='home'){navDepth=0;P.setD=null;P.msgD=null}
  if(cur==='collect')P.held=new Set();
  if(ready&&SCR[n].init)SCR[n].init();if(F&&GUARD.includes(F.kind)&&F.was===undefined)F.was=formKey();paint();window.scrollTo(0,0);const h=app.querySelector('h1');if(h)h.focus({preventScroll:true})}
@@ -691,8 +696,8 @@ window.addEventListener('hashchange',async()=>{const to=location.hash.slice(1)||
  history.pushState(null,'','#'+cur);if(leaving)return;leaving=true;let ok;try{ok=await mayLeave()}finally{leaving=false}if(ok){F=null;P.setD=null;go(to,null,true)}});
 /* the app can stay open for days: redraw when the date changes, and when it comes back to the front */
 const newDay=()=>{if(paintedOn&&paintedOn!==today())refresh()};
-setInterval(newDay,60000);for(const ev of['visibilitychange','focus','pageshow'])(ev==='visibilitychange'?document:window).addEventListener(ev,()=>{if(!document.hidden){newDay();syncTabs()}});
-function refresh(){if(!ready)return;if(FORMS.includes(cur))return;const s=SCR[cur];if(s.needs&&P[s.needs]==null)return;const y=window.scrollY;paint();window.scrollTo(0,y)}
+setInterval(()=>{newDay();if(locked)pinExpired().then(off=>off&&unlock('اتشال القفل بعد ٢٤ ساعة من طلبك'))},60000);for(const ev of['visibilitychange','focus','pageshow'])(ev==='visibilitychange'?document:window).addEventListener(ev,()=>{if(!document.hidden){newDay();syncTabs()}});
+function refresh(){if(!ready||locked)return;if(FORMS.includes(cur))return;const s=SCR[cur];if(s.needs&&P[s.needs]==null)return;const y=window.scrollY;paint();window.scrollTo(0,y)}
 
 /* ---------- messages ---------- */
 /* payments saved before this was asked have no method, and say nothing about it */
@@ -847,7 +852,7 @@ async function exportMonthPdf(m,btn){if(btn)btn.disabled=true;announce('جاري
 const ACT={
  back,home:async()=>{if(await mayLeave()){F=null;go('home')}},
  say:()=>{const s=SCR[cur];speak(s.say&&ready?s.say():s.title(),true)},
- go:async b=>{if(!await mayLeave())return;F=null;P.unit=b.dataset.u||null;P.m=b.dataset.m||null;P.eid=null;P.jobId=null;P.expM=null;P.histF=null;go(b.dataset.to)},
+ go:async b=>{if(cur!=='settings'&&!await mayLeave())return;F=null;P.unit=b.dataset.u||null;P.m=b.dataset.m||null;P.eid=null;P.jobId=null;P.expM=null;P.histF=null;go(b.dataset.to)},
  dact:b=>{const a=doneActs()[+b.dataset.i];if(a&&a.fn)a.fn(b)},
  stmt:b=>go('stmt',{unit:b.dataset.u}),
  editU:b=>{F=null;go('unitEdit',{uid:b.dataset.u||''})},
@@ -1485,6 +1490,7 @@ SCR.settings={title:()=>'الإعدادات',init(){if(!F||F.kind!=='set')F={kin
   <button type="submit" class="btn btn--primary btn--wide">احفظ البيانات</button></form>
   <h2 class="sec">نسخة احتياطية</h2><p class="hint" style="margin-bottom:var(--space-sm)">${S.lastAutoBackup?'آخر نسخة يومية: '+esc(dstr(S.lastAutoBackup))+'. ':''}${S.lastBackup?'آخر نسخة بعتّها بره الموبايل: '+esc(dstr(S.lastBackup))+'. ':''}النسخ اليومية بتتحفظ تلقائي في مجلد ${NATIVE?'Documents/3amarti-backups':'على الجهاز'} بحد أقصى ٣٠ يوم.</p>
   <div class="acts"><button type="button" class="btn btn--primary" data-act="go" data-to="backups">${I('folder')}<span>النسخ اليومية</span></button><button type="button" class="btn" data-act="backup">${I('save')}<span>ابعت نسخة (واتساب/درايف)</span></button><button type="button" class="btn" data-act="restore">استرجاع من ملف</button></div>
+  ${canLock()?`<h2 class="sec">قفل البرنامج برقم</h2><div class="choices">${choice('pin-0','pinOff','0','مقفول',!pin)}${choice('pin-1','go','1',pin?'شغال، غيّر الرقم':'شغّله',!!pin,'data-to="pin"')}</div>`:''}
   <h2 class="sec">ملف Excel</h2><button type="button" class="btn" data-act="xlsx">${I('save')}<span>كل الحسابات في ملف Excel</span></button>
   <p class="hint" style="margin-top:var(--space-2xl)">عمارتي، الإصدار <span dir="ltr">${VER}</span></p></div>`},
  say:()=>'هنا تكبّر الكلام، وتغير الألوان، وتشغل أو تقفل الصوت والاهتزاز، وتفتح النسخ اليومية.',
@@ -1610,14 +1616,52 @@ async function backup(){let ok=false;lastSave='';try{ok=await saveFile('نسخة
  if(ok&&await commit(()=>{S.lastBackup=today()}))refresh()}
 $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let t='';try{t=await f.text()}catch(x){}await restoreFromJson(t)});
 
+/* ---------- PIN lock ---------- */
+/* Keeps whoever picks up the phone out of the app. It is not encryption: the saved data and the backup files can still be read without it.
+   It stays on this device, never in a backup. Forgotten: the lock takes itself off a day after he asks, so nobody loses the books. */
+let pin=null,locked=false,keyed='',missed=0,holdTo=0,hidAt=0,lockMsg='';
+const AWAY=120000,DAY=864e5,canLock=()=>!!(window.crypto&&crypto.subtle)&&!memOnly&&!DEMO;
+const pinHash=async(code,salt)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+code)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const isPin=p=>!!p&&typeof p.hash==='string'&&typeof p.salt==='string';
+async function setPin(code){const salt=uid()+uid(),p={salt,hash:await pinHash(code,salt)};if(!await DB.set('pin',p))return false;pin=p;return true}
+async function dropPin(){if(!await DB.del('pin'))return false;pin=null;return true}
+function lock(){if(!pin||locked)return;locked=true;keyed='';lockMsg='';if($('#pv').open)$('#pv').close();if($('#dlg').open)$('#dlgNo').click();$('#toast').hidden=true;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}paint()}
+function unlock(msg){locked=false;keyed='';missed=0;lockMsg='';paint();const h=app.querySelector('h1');if(h)h.focus({preventScroll:true});if(msg)toast(msg,null,9000)}
+const wasAway=()=>{if(hidAt&&Date.now()-hidAt>AWAY)lock();hidAt=0;if(locked)pinExpired().then(off=>off&&unlock('اتشال القفل بعد ٢٤ ساعة من طلبك'))};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=hidAt||Date.now();else wasAway()});
+async function pinKey(k){if(!locked||Date.now()<holdTo)return;if(k==='del')keyed=keyed.slice(0,-1);else if(keyed.length<4)keyed+=k;haptic('tap');
+ if(keyed.length<4){lockMsg='';paint('k-'+k);announce(num(keyed.length)+' من ٤');return}
+ const code=keyed;paint('k-'+k);keyed='';if(await pinHash(code,pin.salt)===pin.hash){const at=pin.askedAt;if(at){const p={salt:pin.salt,hash:pin.hash};if(await DB.set('pin',p))pin=p}haptic('ok');unlock(at?'حد طلب يفتح البرنامج من غير الرقم يوم '+dstr(localDay(at)):'');return}
+ haptic('err');lockMsg='الرقم غلط';if(++missed%5===0){holdTo=Date.now()+30000;lockMsg='الرقم غلط. استنى نص دقيقة وجرّب تاني';setTimeout(()=>{if(locked){lockMsg='';paint()}},30100)}
+ paint('k-'+k);announce(lockMsg)}
+async function pinForgot(){if(!pin)return;if(pin.askedAt)return;if(!await ask('البرنامج هيفتح من غير رقم بعد ٢٤ ساعة، والحسابات مش هتضيع. لو افتكرت الرقم قبلها اكتبه عادي.','تمام، افتحه بكرة','لأ'))return;
+ const p={...pin,askedAt:Date.now()};if(!await DB.set('pin',p)){warn('متحفظش. جرّب تاني');return}pin=p;paint()}
+/* true when the day he waited is over and the lock is off */
+async function pinExpired(){if(!pin||!pin.askedAt||Date.now()-pin.askedAt<DAY)return false;return dropPin()}
+const lockHtml=()=>{const hold=Date.now()<holdTo,until=pin&&pin.askedAt?pin.askedAt+DAY:0;return `<section class="lock"><h1 tabindex="-1">${esc(S.settings.building||'عمارتي')}</h1><p>اكتب رقم القفل</p>
+ <div class="dots" role="img" aria-label="${num(keyed.length)} من ٤">${[0,1,2,3].map(i=>`<i${i<keyed.length?' class="on"':''}></i>`).join('')}</div>
+ <p class="lmsg" role="alert">${esc(lockMsg)}</p>
+ <div class="keys" dir="ltr">${['1','2','3','4','5','6','7','8','9','','0','del'].map(k=>k?`<button type="button" class="btn" id="k-${k}" data-act="pk" data-v="${k}"${hold?' disabled':''}${k==='del'?' aria-label="امسح رقم"':''}>${k==='del'?I('back'):esc(dig(k))}</button>`:'<span></span>').join('')}</div>
+ ${until?`<p>هيفتح من غير رقم ${esc(dstr(localDay(until)))} الساعة ${esc(tshort(until))}</p>`:`<button type="button" class="btn btn--bare" data-act="pinForgot">نسيت الرقم</button>`}</section>`};
+Object.assign(ACT,{pk:b=>pinKey(b.dataset.v),pinForgot,
+ pinOff:async b=>{if(!pin||!await ask('تقفل القفل؟ البرنامج هيفتح من غير رقم','أيوه','لأ'))return;if(await dropPin()){haptic('ok');paint(b.id);toast('اتشال القفل')}else warn('متحفظش. جرّب تاني')}});
+document.addEventListener('keydown',e=>{if(!locked||$('#dlg').open||e.ctrlKey||e.metaKey||e.altKey)return;const k=nd(e.key);if(/^\d$/.test(k)){e.preventDefault();pinKey(k)}else if(e.key==='Backspace'){e.preventDefault();pinKey('del')}});
+SCR.pin={title:()=>pin?'غيّر رقم القفل':'قفل البرنامج',init(){if(!F||F.kind!=='pin')F={kind:'pin',code:'',err:''}},
+ html:()=>`<form class="form" novalidate>${errHtml()}<label class="fld"><span class="lbl">اختار رقم من ٤ أرقام</span><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(F.code)}"></label>
+  <p class="hint" style="margin-bottom:var(--space-lg)">القفل بيمنع اللي ماسك الموبايل يفتح البرنامج، بس مش بيشفّر الحسابات ولا النسخ الاحتياطية. لو نسيت الرقم، البرنامج يفتح من غيره بعد ٢٤ ساعة من ما تطلب.</p>
+  <button type="submit" class="btn btn--primary btn--wide">شغّل القفل</button></form>`,
+ say:()=>'اختار رقم من ٤ أرقام، واكتبه في مكان أمين، وبعدين اضغط شغّل القفل.',
+ input(e){if(e.target.id==='code')F.code=e.target.value},
+ async submit(){F.err='';const c=nd(F.code).trim();if(!/^\d{4}$/.test(c))return fail('اكتب ٤ أرقام','code');if(!await setPin(c)){warn('متحفظش. جرّب تاني');return}F=null;haptic('ok');toast('القفل شغال');stepBack()}};
+
 /* ---------- start ---------- */
 function look(){const r=document.documentElement;r.dataset.look=S.settings.look;r.style.setProperty('--fs',S.settings.size+'px');
  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=S.settings.look==='paper'?'#fcfcfb':'#141414'}
 const SHARE=canShareFiles();
 if(!location.hash)history.replaceState(null,'','#home');
 if(NATIVE&&CP.App){
- CP.App.addListener('backButton',()=>{if($('#pv').open){$('#pv').close();return}if($('#dlg').open){$('#dlgNo').click();return}if(cur!=='home'){back();return}CP.App.exitApp()});
- CP.App.addListener('appStateChange',st=>{if(st&&st.isActive&&ready){newDay();if(S.units.length&&S.lastAutoBackup!==today())writeDailyBackup().catch(()=>{})}});
+ CP.App.addListener('backButton',()=>{if(locked&&!$('#dlg').open){CP.App.exitApp();return}if($('#pv').open){$('#pv').close();return}if($('#dlg').open){$('#dlgNo').click();return}if(cur!=='home'){back();return}CP.App.exitApp()});
+ CP.App.addListener('appStateChange',st=>{if(st&&!st.isActive)hidAt=hidAt||Date.now();else if(st&&ready)wasAway();if(st&&st.isActive&&ready){newDay();if(S.units.length&&S.lastAutoBackup!==today())writeDailyBackup().catch(()=>{})}});
 }
 /* the sample building always ends in the current month: everything moves forward by whole months, and nothing is dated after today */
 function freshDemo(st){const last=st.entries.reduce((a,e)=>e.date>a?e.date:a,'').slice(0,7),now=today(),diff=(+now.slice(0,4)-last.slice(0,4))*12+(+now.slice(5,7)-last.slice(5,7));
@@ -1628,7 +1672,7 @@ function freshDemo(st){const last=st.entries.reduce((a,e)=>e.date>a?e.date:a,'')
 (async()=>{if(DEMO){/* ?demo: sample building held in memory only, the visitor's own data is never opened */
   document.documentElement.dataset.demo='';try{applyState(freshDemo((await (await fetch('demo-backup.json')).json()).state))}catch(e){loadFail=true}}
  else if(!window.indexedDB)memOnly=true;
- else try{await DB.open();const st=await DB.get('state');if(st)applyState(st)}catch(e){loadFail=true}
+ else try{await DB.open();const st=await DB.get('state');if(st)applyState(st);const k=await DB.get('pin');if(isPin(k)&&canLock()){pin=k;if(!await pinExpired())locked=true}}catch(e){loadFail=true}
  ready=true;look();render();
  if(!loadFail&&S.units.length&&S.lastAutoBackup!==today())setTimeout(()=>writeDailyBackup().catch(()=>{}),1000);
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
