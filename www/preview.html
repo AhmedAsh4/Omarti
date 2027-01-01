@@ -1,10 +1,11 @@
-<!DOCTYPE html><meta charset="utf-8"><title>preview</title><style>body{margin:8px;background:#bbb;font:14px sans-serif}#r{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}iframe{border:0;background:#fff;display:block}</style><div id="r"></div>
+<!DOCTYPE html><meta charset="utf-8"><title>preview</title><style>body{margin:8px;background:#bbb;font:14px sans-serif}#r{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}iframe{border:0;zoom:var(--z,1);background:#fff;display:block}</style><div id="r" aria-hidden="true"></div>
 <script>
 const q=new URLSearchParams(location.search),W=+(q.get('w')||360),HH=+(q.get('h')||900),G=q.get('g')||'a';
 const sets={
  a:[['home'],['home','#uf-gone'],['collect'],['collect','[data-act=qPay]'],['bill'],['expenses'],['expenses','[data-act=repeatFixed]'],['history']],
  b:[['home','[data-act=stmt]'],['report'],['expense'],['expense','#m-equal','=amt:1400','#m-fixed'],['expense','=amt:1.500','#c0','!'],['payment','#pu-U1','=find:شقة ٧','#monthly'],['settings'],['settings','=of:abc','!']],
  c:[['compose'],['backups'],['home','[data-act=remindAll]'],['home','[data-act=newU]'],['home','[data-act=stmt]','[data-act=editU]'],['home','[data-act=stmt]','[data-act=del]'],['payment','#pu-U1','=amt:500','!'],['home','[data-act=billMonth]']]};
+document.documentElement.style.setProperty('--z',q.get('z')||.7);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const d=await(await fetch('hard.json')).json();Object.assign(d.state.settings,{size:+(q.get('size')||18),look:q.get('look')||'paper',digits:q.get('digits')||'ar',speak:false});
  await new Promise(res=>{const r=indexedDB.open('emarti',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite');t.objectStore('kv').put(d.state,'state');t.oncomplete=()=>{r.result.close();res()}}});
