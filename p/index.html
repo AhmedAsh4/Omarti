@@ -106,7 +106,7 @@ html[data-demo] #app{max-width:460px}html[data-demo] .home{grid-template-columns
 .lock{display:grid;justify-items:center;gap:var(--space-md);max-width:22rem;margin:var(--space-xl) auto;text-align:center}
 .dots{display:flex;gap:var(--space-md)}.dots i{width:1.1rem;height:1.1rem;border:var(--edge) solid var(--color-edge);border-radius:50%}.dots i.on{background:var(--color-ink);border-color:var(--color-ink)}
 .lmsg{min-height:1.7em;color:var(--color-ink);font-weight:500}
-.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-sm);width:100%}.keys .btn{min-height:3.6rem;font-size:var(--text-2xl);font-weight:600}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-sm);width:100%}.keys .btn{min-height:3.6rem;padding-inline:0;font-size:var(--text-2xl);font-weight:600}.keys #k-del{font-size:var(--text-md)}
 .sec-h{display:flex;justify-content:space-between;align-items:center;gap:var(--space-sm);margin-bottom:var(--space-xs)}
 .sec-h h2,h2.sec{font-size:var(--text-lg)}
 h2.sec{margin:var(--space-xl) 0 var(--space-sm)}
@@ -131,6 +131,7 @@ h2.sec{margin:var(--space-xl) 0 var(--space-sm)}
 .nm{color:var(--color-ink);font-weight:500}
 .sub{color:var(--color-muted);font-size:var(--text-sm);line-height:1.5}
 .amt{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-xs);flex:none;max-width:100%;margin-inline-start:auto}
+.amt .btn--bare{padding-inline:var(--space-xs)}
 .fig-sm{flex:none;margin-inline-start:auto;color:var(--color-ink);font-weight:600;white-space:nowrap}
 .lrow>svg{width:1.2em;height:1.2em;flex:none;color:var(--color-muted)}
 .lrow .lead{display:flex;flex:1;align-items:center;gap:var(--space-sm)}
@@ -637,7 +638,7 @@ function makeXlsx(sheets){const X='<?xml version="1.0" encoding="UTF-8" standalo
   ['_rels/.rels',`${X}<Relationships xmlns="${K}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
   ['xl/workbook.xml',`${X}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
   ['xl/_rels/workbook.xml.rels',`${X}<Relationships xmlns="${K}relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
-  ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>`],
+  ['xl/styles.xml',`${X}<styleSheet xmlns="${M}"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
   ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)])])}
 /* the whole book: the flats, everything that moved the fund, and everything on each flat's account. Each total matches the app */
 function bookXlsx(){const b=balances(),un=unpaid(),es=S.entries.slice().sort(byDate),sum=(rows,i)=>({sum:rows.reduce((s,r)=>s+((r[i]&&r[i].m)||0),0)}),tot=(rows,cells)=>{const t=[...cells];t.bold=true;rows.push(t)};
@@ -648,7 +649,7 @@ function bookXlsx(){const b=balances(),un=unpaid(),es=S.entries.slice().sort(byD
  tot(fundR,['','الإجمالي','','','','',sum(fundR,6),sum(fundR,7)]);
  const acc=[];for(const u of S.units)for(const r of stmtRows(u))acc.push([uLab(u),{d:r.date},r.desc,{m:r.plus},{m:r.cut||!r.date?0:r.minus},{m:r.cut||!r.date?r.minus:0}]);
  tot(acc,['الإجمالي','','',sum(acc,3),sum(acc,4),sum(acc,5)]);
- return makeXlsx([{name:'الشقق',cols:[['الشقة',14],['الساكن',22],['الموبايل',16],['المالك',22],['موبايل المالك',16],['الحالة',10],['المبلغ الشهري',14],['عليه دلوقتي',16],['من إمتى',18]],rows:flats},
+ return makeXlsx([{name:'الشقق',cols:[['الشقة',14],['الساكن',22],['الموبايل',16],['المالك',22],['موبايل المالك',16],['الحالة',10],['المبلغ الشهري',14],['عليه (السالب ليه)',18],['من إمتى',18]],rows:flats},
   {name:'الصندوق',cols:[['التاريخ',13],['النوع',18],['البند',18],['الشقة',26],['ملاحظة',34],['طريقة الدفع',22],['داخل',14],['خارج',14]],rows:fundR},
   {name:'حساب الشقق',cols:[['الشقة',14],['التاريخ',13],['البيان',44],['عليه',14],['دفع',14],['خصم أو رصيد قديم',18]],rows:acc}])}
 
@@ -959,7 +960,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b
 app.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='find'||e.target.id==='hq')){e.preventDefault();e.target.blur()}}); // Enter in the search box must never submit the payment form
 app.addEventListener('input',e=>{showDate(e.target);if(e.target.id==='find'){findQ=e.target.value;applyFind();return}const s=SCR[cur];if(s.input)s.input(e)});
 /* on a computer only the small icon of a date box opens the calendar: open it from anywhere on the box */
-app.addEventListener('click',e=>{const t=e.target;if(t.closest('.dbox')&&t.showPicker)try{t.showPicker()}catch(x){}});
+app.addEventListener('click',e=>{const t=e.target;if(t.closest('.dbox')&&t.showPicker&&matchMedia('(pointer:fine)').matches)try{t.showPicker()}catch(x){}});
 app.addEventListener('change',e=>{showDate(e.target);const s=SCR[cur];if(s.change)s.change(e)});
 let submitting=false; // a second press while the first is still being saved does nothing
 app.addEventListener('submit',async e=>{e.preventDefault();const s=SCR[cur];if(!s.submit||submitting||saving)return;submitting=true;try{await s.submit(e.target)}finally{submitting=false}});
@@ -1114,7 +1115,7 @@ function formHtml(){const cust=F.mode==='custom',fixed=F.mode==='fixed',fromFund
  :!F.pickU&&F.sel.size?`<fieldset><legend>الشقق اللي هتدفع</legend><div class="srow fold"><span class="who"><span class="nm">${all&&os.every(u=>!u.closed)&&F.sel.size===os.length?`كل الشقق المفتوحة (${num(F.sel.size)})`:num(F.sel.size)+' شقة'}</span>${F.sel.size<=4?`<span class="sub">${esc([...F.sel].map(id=>uLab(U(id))).join('، '))}</span>`:''}</span><button type="button" id="expU" class="btn btn--sm" data-act="expU">غيّر</button></div></fieldset>`
  :`<fieldset><div class="legrow"><legend>الشقق اللي هتدفع</legend><button type="button" id="selAll" class="btn btn--bare btn--sm" data-act="selAll">${all?'شيل الكل':'اختار الكل'}</button></div>
   <ul class="checks">${formUnits().map(u=>`<li><label><input type="checkbox" data-s="${esc(u.id)}" ${F.sel.has(u.id)?'checked':''}><span>${esc(fuName(u))}</span></label></li>`).join('')}</ul></fieldset>`}
- ${F.mode==='equal'?`<label id="roundRow" class="chk-row"${roundable()?'':' hidden'}><input id="round" type="checkbox" ${F.round?'checked':''}><span>قرّب نصيب كل شقة لـ ${esc(ccy())} صحيح</span></label>`:''}
+ ${F.mode==='equal'?`<label id="roundRow" class="chk-row"${roundable()?'':' hidden'}><input id="round" type="checkbox" ${F.round?'checked':''}><span>قرّب نصيب كل شقة لفوق، من غير كسور</span></label>`:''}
  ${fromFund||F.editId?'':`<fieldset><legend>الفلوس اتصرفت؟</legend><div class="choices">${choice('j-0','job','0','اتصرفت من الصندوق',!F.job)}${choice('j-1','job','1','لسه، نجمعها الأول',F.job)}</div></fieldset>`}
  <div id="prev" class="prev" aria-live="polite">${prevText()}</div>
  ${F.job?'':`<label class="chk-row"><input id="isFixed" type="checkbox" ${F.isFixed?'checked':''}><span>مصروف شهري ثابت (يتكرر كل شهر)</span></label>`}
@@ -1624,7 +1625,7 @@ $('#restoreIn').addEventListener('change',async e=>{const f=e.target.files[0];e.
 /* ---------- PIN lock ---------- */
 /* Keeps whoever picks up the phone out of the app. It is not encryption: the saved data and the backup files can still be read without it.
    It stays on this device, never in a backup. Forgotten: the lock takes itself off a day after he asks, so nobody loses the books. */
-let pin=null,locked=false,keyed='',missed=0,holdTo=0,hidAt=0,lockMsg='';
+let pin=null,locked=false,lockOff=false,keyed='',missed=0,holdTo=0,hidAt=0,lockMsg='';
 const AWAY=120000,DAY=864e5,canLock=()=>!!(window.crypto&&crypto.subtle)&&!memOnly&&!DEMO;
 const pinHash=async(code,salt)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+code)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const isPin=p=>!!p&&typeof p.hash==='string'&&typeof p.salt==='string';
@@ -1646,7 +1647,7 @@ async function pinExpired(){if(!pin||!pin.askedAt||Date.now()-pin.askedAt<DAY)re
 const lockHtml=()=>{const hold=Date.now()<holdTo,until=pin&&pin.askedAt?pin.askedAt+DAY:0;return `<section class="lock"><h1 tabindex="-1">${esc(S.settings.building||'عمارتي')}</h1><p>اكتب رقم القفل</p>
  <div class="dots" role="img" aria-label="${num(keyed.length)} من ٤">${[0,1,2,3].map(i=>`<i${i<keyed.length?' class="on"':''}></i>`).join('')}</div>
  <p class="lmsg" role="alert">${esc(lockMsg)}</p>
- <div class="keys" dir="ltr">${['1','2','3','4','5','6','7','8','9','','0','del'].map(k=>k?`<button type="button" class="btn" id="k-${k}" data-act="pk" data-v="${k}"${hold?' disabled':''}${k==='del'?' aria-label="امسح رقم"':''}>${k==='del'?I('back'):esc(dig(k))}</button>`:'<span></span>').join('')}</div>
+ <div class="keys" dir="ltr">${['1','2','3','4','5','6','7','8','9','','0','del'].map(k=>k?`<button type="button" class="btn" id="k-${k}" data-act="pk" data-v="${k}"${hold?' disabled':''}>${k==='del'?'امسح':esc(dig(k))}</button>`:'<span></span>').join('')}</div>
  ${until?`<p>هيفتح من غير رقم ${esc(dstr(localDay(until)))} الساعة ${esc(tshort(until))}</p>`:`<button type="button" class="btn btn--bare" data-act="pinForgot">نسيت الرقم</button>`}</section>`};
 Object.assign(ACT,{pk:b=>pinKey(b.dataset.v),pinForgot,
  pinOff:async b=>{if(!pin||!await ask('تقفل القفل؟ البرنامج هيفتح من غير رقم','أيوه','لأ'))return;if(await dropPin()){haptic('ok');paint(b.id);toast('اتشال القفل')}else warn('متحفظش. جرّب تاني')}});
@@ -1677,8 +1678,8 @@ function freshDemo(st){const last=st.entries.reduce((a,e)=>e.date>a?e.date:a,'')
 (async()=>{if(DEMO){/* ?demo: sample building held in memory only, the visitor's own data is never opened */
   document.documentElement.dataset.demo='';try{applyState(freshDemo((await (await fetch('demo-backup.json')).json()).state))}catch(e){loadFail=true}}
  else if(!window.indexedDB)memOnly=true;
- else try{await DB.open();const st=await DB.get('state');if(st)applyState(st);const k=await DB.get('pin');if(isPin(k)&&canLock()){pin=k;if(!await pinExpired())locked=true}}catch(e){loadFail=true}
- ready=true;look();render();
+ else try{await DB.open();const st=await DB.get('state');if(st)applyState(st);const k=await DB.get('pin');if(isPin(k)&&canLock()){pin=k;if(await pinExpired())lockOff=true;else locked=true}}catch(e){loadFail=true}
+ ready=true;look();render();if(lockOff)toast('اتشال القفل بعد ٢٤ ساعة من طلبك',null,9000);
  if(!loadFail&&S.units.length&&S.lastAutoBackup!==today())setTimeout(()=>writeDailyBackup().catch(()=>{}),1000);
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
  if(!NATIVE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})})();

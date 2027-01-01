@@ -2,6 +2,12 @@
 <script>
 const q=new URLSearchParams(location.search),W=+(q.get('w')||360),HH=+(q.get('h')||900),G=q.get('g')||'a';
 const sets={
+ p1:[['home'],['payment','#pu-U1'],['payment','[data-to=income]','=amt:1500','#sr-0'],['collect']],
+ p2:[['expense','=amt:1000','#c4','#m-equal'],['expense','=amt:1000','#c4','#m-equal','#j-1'],['expenses'],['home','#uf-owed']],
+ p3:[['stmt2'],['stmt2','[data-to=adjust]','=amt:150','=note:كان مسافر نص الشهر'],['bill','[data-to=fees]','=amt:350'],['unit6']],
+ p4:[['report'],['report','[data-to=year]','#y-p'],['history','=hq:الأسانسير'],['backups']],
+ p5:[['settings'],['settings','#pin-1'],['lock'],['expense','=amt:900','[data-act=back]']],
+ p6:[['home']],
  a:[['home'],['collect'],['payment'],['payment','#pu-U1'],['payment','[data-to=income]'],['expense','=amt:1000','#m-equal'],['expense','=amt:1000','#m-equal','#j-1'],['expenses']],
  b:[['bill'],['bill','[data-to=fees]'],['home','[data-act=stmt]'],['home','[data-act=stmt]','[data-to=adjust]','=amt:100'],['report'],['report','[data-to=year]'],['history'],['history','=hq:الأسانسير']],
  c:[['settings'],['settings','#pin-1'],['home','[data-act=newU]','#rent'],['home','[data-act=newU]','=name:س','[data-act=back]'],['backups'],['home','#uf-owed'],['history','[data-act=editE][data-id^=c]'],['payment','#pu-U1','=amt:500','!']],
@@ -10,10 +16,10 @@ const sets={
 document.documentElement.style.setProperty('--z',q.get('z')||.7);
 const host=document.getElementById('r'),sh=host.attachShadow({mode:'closed'});sh.innerHTML='<style>'+document.querySelector('style').textContent+'</style><div id="r"></div>';const R=sh.getElementById('r');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{const d=await(await fetch('hard.json')).json();Object.assign(d.state.settings,{size:+(q.get('size')||18),look:q.get('look')||'paper',digits:q.get('digits')||'ar',speak:false});
+(async()=>{const d=await(await fetch((q.get('data')||'hard')+'.json')).json();Object.assign(d.state.settings,{size:+(q.get('size')||18),look:q.get('look')||'paper',digits:q.get('digits')||'ar',speak:false});
  await new Promise(res=>{const r=indexedDB.open('emarti',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite');t.objectStore('kv').put(d.state,'state');t.oncomplete=()=>{r.result.close();res()}}});
  const U1=d.state.units[0].id,PIN=G==='e',only=q.get('only');
- for(const[i,[h,...acts]]of sets[G].entries()){if(only&&!only.split(',').includes(String(i)))continue;const f=document.createElement('iframe');f.width=W;f.height=HH;f.src='index.html?'+i+(q.get('v')||'')+'#'+h;R.append(f);await new Promise(r=>f.onload=r);
+ for(let[i,[h,...acts]]of sets[G].entries()){let go=null;if(h==='stmt2'){h='home';acts=['li:nth-child(2)>[data-act=stmt]',...acts]}if(h==='unit6'){h='home';acts=['li:nth-child(6)>[data-act=stmt]','[data-act=editU]']}if(only&&!only.split(',').includes(String(i)))continue;const f=document.createElement('iframe');f.width=W;f.height=HH;f.src='index.html?'+i+(q.get('v')||'')+'#'+h;R.append(f);await new Promise(r=>f.onload=r);
   for(let k=0;k<60&&(!f.contentDocument.querySelector('#app .bar')||f.contentDocument.querySelector('.loading'));k++)await wait(50);
   const D=f.contentDocument;if(h==='lock'){for(const a of['settings']){f.contentWindow.location.hash='settings';await wait(300);D.querySelector('#pin-1').click();await wait(300);const c=D.getElementById('code');c.value='1234';c.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));D.querySelector('#app form').requestSubmit();await wait(500);f.contentWindow.location.reload();await new Promise(r=>f.onload=r);await wait(500);const D2=f.contentDocument;for(const k of '12'){D2.getElementById('k-'+k).click();await wait(150)}f.contentWindow.indexedDB.open('emarti',1).onsuccess=e=>{const t=e.target.result.transaction('kv','readwrite');t.objectStore('kv').delete('pin')}}continue}D.documentElement.style.scrollbarWidth='none';
   for(const a of acts){await wait(120);if(a==='!'){D.querySelector('#app form').requestSubmit();continue}if(a[0]==='='){const[id,v]=a.slice(1).split(':'),el=D.getElementById(id);el.value=v;el.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));continue}
