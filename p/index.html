@@ -64,6 +64,7 @@ html[data-demo] #app{max-width:460px}html[data-demo] .home{grid-template-columns
 .bar h1{flex:1;font-size:var(--text-xl);padding-inline:var(--space-xs)}
 /* big text on a narrow screen: the title takes its own line, breaks between words only, and scrolls away with the page */
 @container app (max-width:17.6rem){.bar{position:static;flex-wrap:wrap;justify-content:space-between}.bar h1{order:9;flex:1 0 100%}.bar .btn{padding-inline:var(--space-xs)}#app .sheet{padding:var(--space-md)}#app .tbl-acts .btn{white-space:normal}}
+@container app (max-width:24rem){.bar .btn{padding-inline:var(--space-xs)}.bar h1{font-size:var(--text-lg)}}
 @container app (max-width:28rem){.bar--long{position:static;flex-wrap:wrap;justify-content:flex-end}.bar--long h1{order:9;flex:1 0 100%}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-xs);min-height:var(--tap);padding:var(--space-2xs) var(--space-md);border:var(--edge) solid var(--color-edge);border-radius:var(--radius-control);background:var(--color-paper-2);color:var(--color-ink);font-weight:500;text-decoration:none;cursor:pointer;text-align:center;line-height:1.3;transition:background-color var(--dur-short) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
 .btn[hidden]{display:none}
@@ -141,6 +142,7 @@ h2.sec{margin:var(--space-xl) 0 var(--space-sm)}
 .tag--muted{background:var(--color-paper-2);border:var(--rule-hair) dashed var(--color-edge);color:var(--color-muted)}
 .row-acts{display:flex;flex-wrap:wrap;gap:var(--space-xs);padding:0 var(--space-xs) var(--space-sm)}
 .srow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) var(--space-xs);min-height:3.6rem}
+.fold{border-block:var(--rule-hair) solid var(--color-rule)}
 .held .btn:disabled{opacity:1;border-style:dashed;background:transparent}
 </style>
 <style>
@@ -313,7 +315,7 @@ const dstr=d=>d?new Intl.DateTimeFormat(loc(),{day:'numeric',month:'long',year:'
 const dshort=d=>d?new Intl.DateTimeFormat(loc(),{day:'numeric',month:'numeric',year:'2-digit'}).format(pDate(d)):'';
 const localDay=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const tshort=ms=>new Intl.DateTimeFormat(loc(),{hour:'numeric',minute:'2-digit'}).format(new Date(ms));
-const dtShort=e=>{if(!e||!e.date)return'';const ds=dshort(e.date);if(e.at&&localDay(e.at)===e.date)return ds+' · '+tshort(e.at);return ds};
+const dtShort=e=>{if(!e||!e.date)return'';const ds=dshort(e.date);if(e.at&&localDay(e.at)===e.date)return ds+'، '+tshort(e.at);return ds};
 const mstr=m=>new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(pDate(m+'-01'));
 const prevMonth=m=>{const[y,mo]=m.split('-').map(Number);return mo===1?(y-1)+'-12':y+'-'+pad(mo-1)};
 const BK_DIR='3amarti-backups',BK_MAX_DAYS=30,BK_RE=/^emarti-(\d{4}-\d{2}-\d{2})(?:-\d+)?\.json$/;
@@ -554,7 +556,7 @@ async function makePdfDoc(o){
   const rows=Math.ceil(o.summary.length/2),cw=inner/2;
   const items=o.summary.map(it=>{
    x.font='500 22px '+FF;
-   const lLines=wrapLines(x,it.sub?it.l+' · '+it.sub:it.l,cw-40);if(!lLines.length)lLines.push('');
+   const lLines=wrapLines(x,it.sub?it.l+'، '+it.sub:it.l,cw-40);if(!lLines.length)lLines.push('');
    x.font='600 34px '+FF;
    const vLines=wrapLines(x,String(it.v??''),cw-40);if(!vLines.length)vLines.push('');
    const vTop=18+lLines.length*30+4,h=Math.max(118,vTop+vLines.length*44+22);
@@ -674,7 +676,7 @@ function go(name,params,replace){if(params)Object.assign(P,params);const h='#'+n
 /* A form with something typed in it is never dropped without asking. F.was is what the form held when it opened. */
 /* choosing a flat fills the amount by itself, so that alone is not something typed */
 const typed=()=>{const o={...F};if(o.kind==='pay'&&!o.editId){delete o.unit;if(o.auto)delete o.amt;if(!o.howSet)delete o.how}return o};
-const formKey=()=>F?JSON.stringify(typed(),(k,v)=>['was','err','errAt','pick','photo','pick1','auto','howSet','orig','info'].includes(k)?undefined:v instanceof Set?[...v].sort():v):'';
+const formKey=()=>F?JSON.stringify(typed(),(k,v)=>['was','err','errAt','pick','photo','pick1','pickU','auto','howSet','orig','info'].includes(k)?undefined:v instanceof Set?[...v].sort():v):'';
 const GUARD=['expense','pay','unit','msg','adjust','fees','income'];
 const dirty=()=>!!F&&(GUARD.includes(F.kind)?F.was!==undefined&&F.was!==formKey():F.kind==='set'&&setDirty());
 const mayLeave=async()=>!dirty()||await ask('اللي كتبته لسه متحفظش. تخرج من غير ما تحفظ؟','أخرج من غير حفظ','كمّل كتابة');
@@ -753,13 +755,13 @@ function stmtImg(u){const all=stmtRows(u),b=balances()[u.id]||0,rows=all.slice(-
   sections:[{cols:[{t:'التاريخ',w:.16},{t:'البيان',w:.27},{t:'عليه',w:.18,al:'l'},{t:minusHead(rows),w:.18,al:'l'},{t:'الرصيد',w:.21,al:'l'}],
    rows:before.concat(rows.map(r=>[dshort(r.date),r.desc,r.plus?fmt(r.plus):'',r.minus?fmt(r.minus):'',balCell(r.bal)])),total:['','الرصيد','','',balCell(b)]}]})}
 function stmtPdf(u){const rows=stmtRows(u),v=balances()[u.id]||0,plusT=rows.reduce((s,r)=>s+(r.plus||0),0),minusT=rows.reduce((s,r)=>s+(r.minus||0),0),cutT=rows.reduce((s,r)=>s+(r.cut?r.minus:0),0);
- return makePdfDoc({title:'كشف حساب '+uLab(u),sub:[S.settings.building,u.name,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join(' · '),
+ return makePdfDoc({title:'كشف حساب '+uLab(u),sub:[S.settings.building,u.name,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join('، '),
   summary:[{l:'الرصيد الحالي',v:unitBalTxt(u,v),sub:v>0?sinceTxt(unpaid()[u.id]):'',dbl:true},{l:'المبلغ الشهري',v:u.closed?'مغلق':u.fee?fmt(u.fee):'مش متحدد'},
    {l:'إجمالي المطلوب',v:fmt(plusT),col:'#9b1c1c'},{l:'إجمالي المدفوع',v:fmt(minusT-cutT),sub:cutT?'وخصم '+fmt(cutT):'',col:'#006863'}],
   sections:[{head:'حركات الحساب',cols:[{t:'التاريخ',w:.18},{t:'البيان',w:.31},{t:'عليه',w:.16,al:'l',col:'#9b1c1c'},{t:minusHead(rows),w:.16,al:'l',col:'#006863'},{t:'الرصيد',w:.19,al:'l'}],
    rows:rows.length?rows.map(r=>[dshort(r.date),r.pdfDesc||r.desc,r.plus?fmt(r.plus):'',r.minus?fmt(r.minus):'',balCell(r.bal)]):[['','لسه مفيش حركات','','','']],
    total:['','الإجمالي والرصيد',plusT?fmt(plusT):fmt(0),minusT?fmt(minusT):fmt(0),balCell(v)]}],
-  foot:uName(u)+' · '+unitBalTxt(u,v)})}
+  foot:uName(u)+'، '+unitBalTxt(u,v)})}
 async function exportStmtPdf(unitId,btn){const u=U(unitId);if(!u)return;if(btn)btn.disabled=true;announce('جاري تجهيز كشف الحساب PDF');
  try{const blob=await stmtPdf(u),caption=lines([S.settings.building,'كشف حساب '+uName(u),unitBalTxt(u,balances()[u.id]||0),sig()]);
   await saveFile('emarti-unit-'+u.id.replace(/[^a-zA-Z0-9_-]/g,'').slice(-8)+'-'+today()+'.pdf',blob,caption)}catch(e){warn('مقدرتش أعمل ملف PDF')}finally{if(btn)btn.disabled=false}}
@@ -818,10 +820,10 @@ const yearSecs=d=>[
  ...(d.srcs.length?[{head:'إيرادات تانية',cols:[{t:'البيان',w:.64},{t:'المبلغ',w:.36,al:'l'}],rows:d.srcs.map(([k,v])=>[k,fmt(v)]),total:['الإجمالي',fmt(d.incT)]}]:[]),
  {head:d.now?'لسه عليهم فلوس':'كان عليهم فلوس آخر السنة',cols:[{t:'الشقة',w:.42},{t:'من إمتى',w:.3},{t:'المبلغ',w:.28,al:'l'}],rows:d.owe.length?d.owe.map(r=>[uName(r.u),lateTxt(r.debts,d.m),fmt(r.bal)]):[['كل الشقق خالصة','','']],...(d.owe.length?{total:['الإجمالي','',fmt(d.oweT)]}:{})}];
 const yearSum=d=>[{l:'رصيد أول السنة',v:fundTxt(d.startBal)},{l:'اتحصل من السكان',v:fmt(d.payT),sub:d.cutT?'وخصومات '+fmt(d.cutT):'',col:'#006863'},...(d.incT?[{l:'إيرادات تانية',v:fmt(d.incT),col:'#006863'}]:[]),{l:'المصروفات',v:fmt(d.expT),col:'#9b1c1c'},{l:d.now?'المتبقي في الصندوق':'المتبقي آخر السنة',v:fundTxt(d.endBal),dbl:true}];
-const yearPdf=d=>makePdfDoc({title:'ملخص '+d.label,sub:[S.settings.building,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join(' · '),summary:yearSum(d),sections:yearSecs(d),foot:'المتبقي: '+fundTxt(d.endBal)});
+const yearPdf=d=>makePdfDoc({title:'ملخص '+d.label,sub:[S.settings.building,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join('، '),summary:yearSum(d),sections:yearSecs(d),foot:'المتبقي: '+fundTxt(d.endBal)});
 const yearImg=d=>makeImage({title:'ملخص '+d.label,sub:S.settings.building,sections:[{noHead:1,cols:[{t:'',w:.55},{t:'',w:.45,al:'l'}],rows:yearSum(d).map(x=>[x.l,x.v])},...yearSecs(d)]});
 const repMsg=d=>lines([S.settings.building,'حساب '+d.label,d.startBal?'رصيد أول الشهر: '+fundTxt(d.startBal):'','المضاف (التحصيل): '+fmt(d.payT),...d.incs.map(e=>'إيراد '+e.src+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),
- 'المصروفات: '+fmt(d.expT),...d.exps.map(e=>'- '+dshort(e.date)+' · '+e.cat+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),'المتبقي في الصندوق: '+fundTxt(d.endBal),sig()]);
+ 'المصروفات: '+fmt(d.expT),...d.exps.map(e=>'- '+dshort(e.date)+'، '+e.cat+(e.note?' ('+e.note+')':'')+': '+fmt(e.amount)),'المتبقي في الصندوق: '+fundTxt(d.endBal),sig()]);
 const repImg=d=>makeImage({title:'حساب '+d.label,sub:S.settings.building,sections:[
  {head:'المصروفات',cols:[{t:'التاريخ',w:.22},{t:'البند',w:.5},{t:'المبلغ',w:.28,al:'l'}],rows:d.exps.length?d.exps.map(e=>[dshort(e.date),e.cat+(e.note?'، '+e.note:''),fmt(e.amount)]):[['','مفيش','']],total:['','الإجمالي',fmt(d.expT)]},
  ...(d.incs.length?[{head:'إيرادات تانية',cols:[{t:'التاريخ',w:.22},{t:'البيان',w:.5},{t:'المبلغ',w:.28,al:'l'}],rows:d.incs.map(e=>[dshort(e.date),e.src+(e.note?'، '+e.note:''),fmt(e.amount)]),total:['','الإجمالي',fmt(d.incT)]}]:[]),
@@ -832,7 +834,7 @@ function repPdf(d,photos=[]){
  const rows=d.startBal?[['—','رصيد مُرحّل من قبل الشهر','','',fundTxt(d.startBal)]]:[];
  for(const r of d.moves)rows.push([r.when,r.pdfDesc||r.desc,r.added?'+'+fmt(r.added):'',r.sub?'-'+fmt(r.sub):'',fundTxt(r.bal)]);
  if(!rows.length)rows.push(['','مفيش حركات في الشهر ده','','','']);
- return makePdfDoc({title:'كشف حساب شهر '+d.label,sub:[S.settings.building,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join(' · '),
+ return makePdfDoc({title:'كشف حساب شهر '+d.label,sub:[S.settings.building,'تاريخ الإصدار: '+dstr(today())].filter(Boolean).join('، '),
   summary:[{l:'رصيد أول الشهر',v:fundTxt(d.startBal)},{l:'المضاف في الشهر (+)',v:fmt(d.inT),sub:num(d.pays.length)+' دفعة'+(d.incs.length?'، وإيراد تاني '+fmt(d.incT):''),col:'#006863'},
    {l:'المصروفات (-)',v:fmt(d.expT),sub:num(d.exps.length)+' بند',col:'#9b1c1c'},{l:'المتبقي (الرصيد)',v:fundTxt(d.endBal),dbl:true}],
   sections:[
@@ -843,7 +845,7 @@ function repPdf(d,photos=[]){
    ...(d.adjs.length?[{head:'تعديلات على الشقق',cols:[{t:'التاريخ',w:.2},{t:'البيان',w:.56},{t:'المبلغ',w:.24,al:'l'}],rows:adjRows(d)}]:[])],
   photos,foot:'المتبقي: '+fundTxt(d.endBal)})}
 /* the month's bill photos, each with what it was for */
-async function billPhotos(d){const out=[];for(const e of d.exps)if(e.photo){const p=await findPhoto(e.photo);if(isPhoto(p))out.push({src:p,cap:[dshort(e.date),e.cat+(e.note?' ('+e.note+')':''),fmt(e.amount)].join(' · ')})}return out}
+async function billPhotos(d){const out=[];for(const e of d.exps)if(e.photo){const p=await findPhoto(e.photo);if(isPhoto(p))out.push({src:p,cap:[dshort(e.date),e.cat+(e.note?' ('+e.note+')':''),fmt(e.amount)].join('، ')})}return out}
 async function exportMonthPdf(m,btn){if(btn)btn.disabled=true;announce('جاري تجهيز ملف PDF');
  const noPh=cur==='report'&&F&&F.noPh;
  try{const d=rep(m),blob=await repPdf(d,noPh?[]:await billPhotos(d));await saveFile('emarti-'+m+'.pdf',blob,repMsg(d))}catch(e){warn('مقدرتش أعمل ملف PDF')}finally{if(btn)btn.disabled=false}}
@@ -874,11 +876,12 @@ const ACT={
   else{if(a>0&&F.per&&(to==='equal'||to==='fund'))F.amt=fmtIn(a*Math.max(n,1));F.mode=to;if(to!=='custom')F.per=to==='fixed'}
   if(F.mode==='fund')F.job=false;
   haptic('tap');paint(note?'m-equal':id);if(note)toast(note)},
- selAll:()=>{const os=formUnits().filter(u=>!u.closed||(F.orig&&F.orig.alloc[u.id])),all=os.length>0&&os.every(u=>F.sel.has(u.id));F.sel=new Set(all?[]:os.map(u=>u.id));haptic('tap');paint('selAll')},
+ selAll:()=>{const os=formUnits().filter(u=>!u.closed||(F.orig&&F.orig.alloc[u.id])),all=os.length>0&&os.every(u=>F.sel.has(u.id));F.pickU=true;F.sel=new Set(all?[]:os.map(u=>u.id));haptic('tap');paint('selAll')},
  pickU:b=>{const id=b.dataset.u,bal=balances()[id]||0,u=U(id),fe=unitFee(u);if(F.unit!==id&&(!F.amt||F.auto)){F.amt=bal>0?fmtIn(bal):fe>0?fmtIn(fe):'';F.auto=true}if(!F.editId&&!F.howSet)F.how=lastHow(id);F.unit=id;F.pick1=false;findQ='';haptic('tap');paint('puNew');const f=$('#amt');if(f)f.scrollIntoView({block:'center'});announce(uName(u)+'، '+unitBalTxt(u,bal))},
  undoLast:async b=>{const x=undos[0];if(!x||saving)return;if(b)b.disabled=true;undos=undos.slice(1);$('#toast').hidden=true;await x.fn();if(cur==='history')paint(undos.length?'undoLast':'');announce('اتلغى: '+x.label)},
  src:b=>{F.src=b.dataset.v;haptic('tap');paint(b.id)},
  adjSide:b=>{F.plus=b.dataset.v==='1';haptic('tap');paint(b.id)},
+ expU:()=>{F.pickU=true;haptic('tap');paint('selAll')},
  feeAll:()=>{const us=openU(),all=us.every(u=>F.sel.has(u.id));F.sel=new Set(all?[]:us.map(u=>u.id));haptic('tap');paint('feeAll')},
  msgTo:b=>{F.to=b.dataset.v;haptic('tap');paint(b.id)},
  openSide:b=>{F.cr=b.dataset.v==='1';haptic('tap');paint(b.id)},
@@ -1009,7 +1012,7 @@ const flatRows=(flt='all')=>{const b=balances(),un=unpaid(),all=flt==='gone'?S.u
  /* the oldest debt comes first */
  if(flt==='owed')us.sort((a,c)=>{const x=un[a.id][0].from,y=un[c.id][0].from;return x<y?-1:x>y?1:0});
  if(!us.length)return'<p class="hint" style="padding:var(--space-md) 0">مفيش شقق في التصنيف ده</p>';
- return `${findBox(all.length)}<ul class="ledger">${us.map(u=>{const late=(b[u.id]||0)>0?lateTxt(un[u.id]):'',sub=[u.name,late||(!u.closed&&u.fee>0?fmt(u.fee)+' / شهر':'')].filter(Boolean).join(' · ');return `<li${findAttr(u)}><button type="button" class="lrow" data-act="stmt" data-u="${esc(u.id)}"><span class="who"><span class="nm">${esc(uLab(u))}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`}).join('')}</ul>${findNone(us)}`};
+ return `${findBox(all.length)}<ul class="ledger">${us.map(u=>{const late=(b[u.id]||0)>0?lateTxt(un[u.id]):'',sub=[u.name,late||(!u.closed&&u.fee>0?fmt(u.fee)+' / شهر':'')].filter(Boolean).join('، ');return `<li${findAttr(u)}><button type="button" class="lrow" data-act="stmt" data-u="${esc(u.id)}"><span class="who"><span class="nm">${esc(uLab(u))}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(u,b[u.id]||0)}</span></button></li>`}).join('')}</ul>${findNone(us)}`};
 
 SCR.home={title:()=>S.settings.building||'عمارتي',
  extra:()=>`<button type="button" class="btn btn--bare" data-act="go" data-to="settings" aria-label="الإعدادات">${I('gear')}</button>`,
@@ -1027,7 +1030,7 @@ SCR.home={title:()=>S.settings.building||'عمارتي',
   const netTxt=curM.net>0?'+'+fmt(curM.net):curM.net<0?'ناقص '+fmt(-curM.net):fmt(0);
   return `${DEMO?'<div class="banner"><span>دي عمارة تجريبية. أي تعديل مش هيتحفظ</span><a class="btn btn--sm" href="./">ابدأ بعمارتك</a></div>':''}${memBanner()}
   ${old?`<div class="banner"><span>${lastBk?'آخر نسخة بعتّها بره الموبايل: '+esc(dstr(lastBk)):'مفيش نسخة من الحسابات بره الموبايل'}</span><button type="button" class="btn btn--sm" data-act="backup">${I('save')}<span>ابعت نسخة</span></button></div>`:''}
-  ${needsBill?`<div class="banner"><span>حساب شهر ${esc(curM.label)} لسه متضافش (${num(billable.length)} شقة · ${esc(fmt(billTotal))})</span><button type="button" class="btn btn--primary btn--sm" data-act="billMonth">${I('cal')}<span>أضف حساب الشهر</span></button></div>`:(!billable.length&&os.length&&!S.entries.length?`<div class="banner"><span>حدد المبلغ الشهري للشقق</span><button type="button" class="btn btn--primary btn--sm" data-act="go" data-to="fees">${I('cal')}<span>حدد المبلغ</span></button></div>`:'')}
+  ${needsBill?`<div class="banner"><span>حساب شهر ${esc(curM.label)} لسه متضافش (${num(billable.length)} شقة، ${esc(fmt(billTotal))})</span><button type="button" class="btn btn--primary btn--sm" data-act="billMonth">${I('cal')}<span>أضف حساب الشهر</span></button></div>`:(!billable.length&&os.length&&!S.entries.length?`<div class="banner"><span>حدد المبلغ الشهري للشقق</span><button type="button" class="btn btn--primary btn--sm" data-act="go" data-to="fees">${I('cal')}<span>حدد المبلغ</span></button></div>`:'')}
   <div class="home"><div class="side">
    <section class="sheet" aria-label="حساب العمارة"><dl class="totals">
     <div><dt>${f<0?'الصندوق ناقص':'المتبقي في الصندوق'}</dt><dd><span class="dbl">${figHtml(Math.abs(f))}</span></dd></div>
@@ -1108,6 +1111,7 @@ function formHtml(){const cust=F.mode==='custom',fixed=F.mode==='fixed',fromFund
  <fieldset><legend>اتصرف على إيه</legend><div class="choices">${(F.cat&&!cats().includes(F.cat)?[...cats(),F.cat]:cats()).map((c,i)=>choice('c'+i,'cat',c,c,F.cat===c)).join('')}</div></fieldset>
  ${F.jobId&&!F.editId?'':`<fieldset><legend>يتخصم منين</legend><div class="choices">${EXP_MODES.filter(m=>!(F.editId&&F.job&&m[0]==='fund')).map(m=>choice('m-'+m[0],'mode',m[0],m[1],F.mode===m[0])).join('')}</div></fieldset>`}
  ${fromFund?'':cust?`<fieldset><legend>المبلغ على كل شقة</legend><div class="custom">${formUnits().map(u=>`<label class="fld" style="margin:0"><span class="lbl">${esc(fuName(u))}</span><input id="cu-${esc(u.id)}" data-u="${esc(u.id)}" inputmode="decimal" value="${esc(F.custom[u.id]||'')}"></label>`).join('')}</div></fieldset>`
+ :!F.pickU&&F.sel.size?`<fieldset><legend>الشقق اللي هتدفع</legend><div class="srow fold"><span class="who"><span class="nm">${all&&os.every(u=>!u.closed)&&F.sel.size===os.length?`كل الشقق المفتوحة (${num(F.sel.size)})`:num(F.sel.size)+' شقة'}</span>${F.sel.size<=4?`<span class="sub">${esc([...F.sel].map(id=>uLab(U(id))).join('، '))}</span>`:''}</span><button type="button" id="expU" class="btn btn--sm" data-act="expU">غيّر</button></div></fieldset>`
  :`<fieldset><div class="legrow"><legend>الشقق اللي هتدفع</legend><button type="button" id="selAll" class="btn btn--bare btn--sm" data-act="selAll">${all?'شيل الكل':'اختار الكل'}</button></div>
   <ul class="checks">${formUnits().map(u=>`<li><label><input type="checkbox" data-s="${esc(u.id)}" ${F.sel.has(u.id)?'checked':''}><span>${esc(fuName(u))}</span></label></li>`).join('')}</ul></fieldset>`}
  ${F.mode==='equal'?`<label id="roundRow" class="chk-row"${roundable()?'':' hidden'}><input id="round" type="checkbox" ${F.round?'checked':''}><span>قرّب نصيب كل شقة لـ ${esc(ccy())} صحيح</span></label>`:''}
@@ -1131,6 +1135,7 @@ SCR.expense={title:()=>(F&&F.editId)?(F.job?'تعديل تجميع':'تعديل 
   if(F.mode!=='custom'&&!same&&!(toP(F.amt)>0))return failAmt(F.amt,'amt','اكتب المبلغ بالأرقام');
   if(!F.cat)return fail('اختار المصروف اتصرف على إيه','c0');
   if(F.mode==='custom')for(const u of formUnits()){const t=String(F.custom[u.id]??'').trim();if(t&&!(toP(t)>=0))return failAmt(t,'cu-'+u.id,'المبلغ على '+uLab(u)+' مش مظبوط')}
+  if(!r.total)F.pickU=true;
   if(!r.total)return fail(F.mode==='custom'?'اكتب مبلغ لشقة واحدة على الأقل':'اختار شقة واحدة على الأقل',F.mode==='custom'?'cu-'+(formUnits()[0]||{}).id:'selAll');
   const f=F,date=await askDate(F.date,F.orig&&F.orig.date);if(!date||F!==f)return;
   /* a new photo gets its own record, so older backups keep the one they point to */
@@ -1276,7 +1281,7 @@ SCR.collect={title:()=>'تحصيل سريع',
    <div class="sheet-sub"><div class="mstat"><span>شقق لسه عليها فلوس</span><strong>${num(todo.length)} من ${num(total)}</strong></div>${noFee?`<div class="mstat"><span>شقق من غير مبلغ شهري</span><strong>${num(noFee)}</strong></div>`:''}</div></section>
    ${rows.length||done.length?findBox(act().length):''}${rows.length?`<ul class="ledger">${rows.join('')}</ul>`:''}
    ${todo.length?'':total?'<p class="done" style="margin:var(--space-lg) 0">'+I('check')+'<span>كل الشقق خلصت الشهر ده</span></p>':'<p style="margin:var(--space-lg) 0">مفيش شقق متحدد لها مبلغ شهري</p>'}
-   ${done.length?`<h2 class="sec">خالصين الشهر ده (${num(done.length)})</h2><ul class="ledger">${done.map(x=>{const sub=[x.u.name,x.lastPay?`دفع ${fmt(x.lastPay.amount)} · ${dtShort(x.lastPay)}`:x.bal<0?'دافع مقدم':''].filter(Boolean).join(' · ');return `<li${findAttr(x.u)}><div class="srow"><span class="who"><span class="nm">${esc(uLab(x.u))}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(x.u,x.bal)}</span></div>${x.lastPay?`<div class="row-acts">${entryActsHtml(x.lastPay)}</div>`:''}</li>`}).join('')}</ul>`:''}${rows.length||done.length?findNone([...todo,...done].map(x=>x.u)):''}
+   ${done.length?`<h2 class="sec">خالصين الشهر ده (${num(done.length)})</h2><ul class="ledger">${done.map(x=>{const sub=[x.u.name,x.lastPay?`دفع ${fmt(x.lastPay.amount)}، ${dtShort(x.lastPay)}`:x.bal<0?'دافع مقدم':''].filter(Boolean).join('، ');return `<li${findAttr(x.u)}><div class="srow"><span class="who"><span class="nm">${esc(uLab(x.u))}</span>${sub?`<span class="sub">${esc(sub)}</span>`:''}</span><span class="amt">${unitStatusHtml(x.u,x.bal)}</span></div>${x.lastPay?`<div class="row-acts">${entryActsHtml(x.lastPay)}</div>`:''}</li>`}).join('')}</ul>`:''}${rows.length||done.length?findNone([...todo,...done].map(x=>x.u)):''}
   </div>`},
  say(){const{todo}=collectRows();return `تحصيل سريع. المتبقي في الصندوق ${fundTxt(fund())}. شقق لسه عليها فلوس ${num(todo.length)}.`}};
 
