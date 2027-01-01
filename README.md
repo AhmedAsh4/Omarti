@@ -36,9 +36,10 @@ It has no accounts, no server and no subscription. Everything stays on the phone
 **Bookkeeping**
 - A ledger of flats showing who owes, who's paid up and who's closed (vacant flats are skipped when dues are billed).
 - **Expenses** come out of the fund, or are split across flats: equally, a fixed amount per flat, or a custom amount for each.
-- **Monthly dues**: set a fee per flat, then bill everyone with one tap each month.
-- Recurring fixed expenses (the doorman's salary, for example) are repeated into a new month with one tap.
-- **Quick collection** records a flat's payment in one press. Quick payments and deletions can be undone.
+- **Monthly dues**: set a fee per flat, then bill everyone with one tap each month. A missed month, or a flat added late, can be billed afterwards.
+- Recurring fixed expenses (the doorman's salary, for example) are repeated into a new month, with the same split between flats. You tick which ones.
+- **Quick collection** records a flat's payment in one press. Quick payments, deletions and restores can be undone.
+- Amounts can be typed as `1250`, `1,250` or `12,50`. `1.500` can mean two things, so the app asks.
 - Opening balances for the fund and for each flat, so you can start mid-year.
 - Photograph the invoice and attach it to the expense.
 
@@ -61,8 +62,9 @@ It has no accounts, no server and no subscription. Everything stays on the phone
 
 **Your data**
 - Stored on the device only (IndexedDB). Nothing is sent anywhere.
-- An automatic daily backup is kept for 30 days in `Documents/3amarti-backups` on Android.
-- Send a backup file to yourself on WhatsApp or Drive, and restore it on any device.
+- An automatic daily backup is kept for 30 days in `Documents/3amarti-backups` on Android. Invoice photos are stored once beside it, in `photos`.
+- The daily backup is lost if the phone is. Send a backup file to yourself on WhatsApp or Drive now and then, and restore it on any device. The file you send includes the photos.
+- Restoring keeps a copy of what was there before, under **النسخ اليومية** (daily backups), for 30 days.
 
 ## Use it for your building
 
@@ -106,6 +108,7 @@ The whole app is one HTML file, [`www/index.html`](www/index.html), plain JavaSc
 npm install
 npm run serve          # web version at http://localhost:8080
 npm run sync           # copy www/ into the Android project
+npm test               # checks on amounts, months, saving and restoring
 ```
 
 Build the APK (needs JDK 21 and the Android SDK):
@@ -133,6 +136,7 @@ When you change anything in `www/`, bump `VERSION` in [`www/sw.js`](www/sw.js) s
 www/                 the app (HTML, service worker, manifest, icons, Readex Pro font)
 android/             Capacitor Android project
 demo/                sample building to restore
+test/                tests, run with Node and no extra packages
 docs/screenshots/    images for this README
 ```
 
